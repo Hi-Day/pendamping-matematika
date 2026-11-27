@@ -133,7 +133,8 @@
     return isi(skill, `${a} ${op} ${b} = ...`, String(h), `${a} ${op} ${b} = ${h}.`);
   };
   const dari = (a, b, n) =>
-    isi('pecahan', `Berapakah ${a}/${b} dari ${n}?`, String((n / b) * a), `${n} : ${b} = ${n / b}, lalu dikali ${a} menjadi ${(n / b) * a}.`);
+    isi('pecahan', `Berapakah ${a}/${b} dari ${n}?`, String((n / b) * a),
+      a === 1 ? `${n} : ${b} = ${n / b}.` : `${n} : ${b} = ${n / b}, lalu dikali ${a} menjadi ${(n / b) * a}.`);
 
   const SOAL = [
     hitung('hitung-5', '🍎', 3, [2, 3, 4]),
@@ -173,8 +174,8 @@
 
     pola('pola-abc', ['🔴', '🔵', '🟢', '🔴', '🔵', '🟢', '🔴'], '🔵', ['🟢', '🔴', '🔵']),
     pola('pola-abc', ['🍎', '🍎', '🍌', '🍎', '🍎', '🍌', '🍎'], '🍎', ['🍌', '🍎', '🍇']),
-    pola('pola-abc', ['🐶', '🐱', '🐭', '🐶', '🐱'], '🐭', ['🐶', '🐭', '🐱']),
-    pola('pola-abc', ['🌞', '🌞', '🌙', '🌞', '🌞'], '🌙', ['🌙', '🌞', '🌳']),
+    pola('pola-abc', ['🐶', '🐱', '🐭', '🐶', '🐱', '🐭', '🐶', '🐱'], '🐭', ['🐶', '🐭', '🐱']),
+    pola('pola-abc', ['🌞', '🌞', '🌙', '🌞', '🌞', '🌙', '🌞', '🌞'], '🌙', ['🌙', '🌞', '🌳']),
     pola('pola-abc', ['🟡', '🟢', '🟢', '🟡', '🟢', '🟢', '🟡'], '🟢', ['🟡', '🔴', '🟢']),
     pola('pola-abc', ['⚽', '🎈', '🍎', '⚽', '🎈', '🍎'], '⚽', ['🍎', '⚽', '🎈']),
     pola('pola-abc', ['🚗', '🚗', '🚌', '🚗', '🚗', '🚌'], '🚗', ['🚌', '🚗', '🐟']),
@@ -187,7 +188,7 @@
     pola('pola-tumbuh', ['10', '8', '6'], '4', ['5', '2', '4']),
 
     beda(['🐶', '🐱', '🚗', '🐭'], '🚗'),
-    beda(['🍎', '🍌', '🍇', '⚽'], '⚽'),
+    beda(['🍎', '🍌', '🍇', '🚌'], '🚌'),
     beda(['🔴', '🔴', '🔵', '🔴'], '🔵'),
     beda(['🚗', '🚌', '🐦', '🚂'], '🐦'),
     beda(['🍓', '🍊', '🍇', '🐘'], '🐘'),
@@ -213,7 +214,7 @@
     hit('kali-bagi', 72, ':', 9), hit('kali-bagi', 15, '×', 4), hit('kali-bagi', 96, ':', 6), hit('kali-bagi', 25, '×', 8),
 
     dari(1, 2, 12), dari(1, 4, 20), dari(3, 4, 16), dari(2, 3, 15),
-    isi('pecahan', 'Pizza dipotong menjadi 8 potong sama besar. Dimakan 3 potong. Berapa potong yang tersisa?', '5', '8 − 3 = 5 potong.'),
+    isi('pecahan', 'Pizza dipotong menjadi 8 potong sama besar. Rina memakan 1/4 dari pizza itu. Berapa potong yang dimakan Rina?', '2', '1/4 dari 8 potong adalah 8 : 4 = 2 potong.'),
     soal('pecahan', 'Mana yang lebih besar?', '', ['1/3', '1/4'], '1/3'),
 
     isi('pola-bilangan', 'Lanjutkan: 3, 6, 9, 12, ...', '15', 'Setiap langkah bertambah 3. 12 + 3 = 15.'),
@@ -226,8 +227,8 @@
     isi('soal-cerita', 'Rani punya 24 kelereng. Ia memberi 9 kepada adiknya, lalu membeli 15 lagi. Berapa kelereng Rani sekarang?', '30', '24 − 9 = 15, lalu 15 + 15 = 30.'),
     isi('soal-cerita', 'Satu kotak berisi 6 pensil. Ibu membeli 7 kotak, lalu memberikan 10 pensil kepada tetangga. Berapa pensil yang tersisa?', '32', '7 × 6 = 42, lalu 42 − 10 = 32.'),
     isi('soal-cerita', 'Ada 45 kursi yang disusun menjadi 5 baris sama banyak. Berapa kursi di tiap baris?', '9', '45 : 5 = 9.'),
-    isi('soal-cerita', 'Tono menabung 2.000 rupiah setiap hari. Berapa hari yang diperlukan agar tabungannya menjadi 30.000 rupiah?', '15', '30.000 : 2.000 = 15 hari.'),
-    isi('soal-cerita', 'Bus berangkat pukul 7 dan tiba pukul 11. Perjalanan pulangnya memakan waktu 3 jam. Berapa jam seluruh perjalanan bus itu?', '7', 'Pergi: 11 − 7 = 4 jam. Pulang: 3 jam. Seluruhnya 4 + 3 = 7 jam.'),
+    isi('soal-cerita', 'Tabungan Tono mula-mula kosong. Ia menabung 2.000 rupiah setiap hari. Berapa hari yang diperlukan agar tabungannya menjadi 30.000 rupiah?', '15', '30.000 : 2.000 = 15 hari.'),
+    isi('soal-cerita', 'Bus berangkat pukul 07.00 pagi dan tiba pukul 11.00 pagi. Perjalanan pulangnya memakan waktu 3 jam. Berapa jam bus itu berada di jalan, pergi dan pulang?', '7', 'Pergi: 11 − 7 = 4 jam. Pulang: 3 jam. Seluruhnya 4 + 3 = 7 jam.'),
     isi('soal-cerita', 'Ada 3 keranjang, masing-masing berisi 12 jeruk. Semua jeruk dibagi rata kepada 4 anak. Berapa jeruk yang diterima tiap anak?', '9', '3 × 12 = 36, lalu 36 : 4 = 9.'),
     isi('soal-cerita', 'Umur Sita 9 tahun. Umur ayahnya 4 kali umur Sita. Berapa tahun selisih umur mereka?', '27', 'Umur ayah 4 × 9 = 36. Selisihnya 36 − 9 = 27.'),
     isi('soal-cerita', 'Tali sepanjang 50 cm dipotong menjadi potongan 8 cm. Berapa potongan utuh yang didapat?', '6', '6 × 8 = 48 masih cukup, 7 × 8 = 56 sudah lebih dari 50. Jadi 6 potongan, sisa 2 cm.'),
@@ -259,7 +260,7 @@
     isi('kombinatorika-dasar', 'Berapa banyak bilangan dua angka (10 sampai 99) yang kedua angkanya berbeda?', '81', 'Angka puluhan: 9 pilihan (1 sampai 9). Angka satuan: 9 pilihan (0 sampai 9 kecuali angka puluhan). 9 × 9 = 81.'),
     isi('kombinatorika-dasar', 'Ada 6 orang, dan setiap dua orang berjabat tangan tepat sekali. Berapa banyak jabat tangan?', '15', '6 × 5 : 2 = 15.'),
     isi('kombinatorika-dasar', 'Sebuah laci berisi banyak kaus kaki merah, biru, dan hijau. Paling sedikit berapa kaus kaki yang harus diambil tanpa melihat agar pasti mendapat dua yang sewarna?', '4', 'Tiga kaus kaki bisa saja berbeda warna semua. Kaus kaki keempat pasti sewarna dengan salah satu dari tiga itu (prinsip sarang merpati).'),
-    isi('kombinatorika-dasar', 'Pada petak 2 × 2, kamu berjalan di sepanjang garis dari pojok kiri bawah ke pojok kanan atas, hanya boleh ke kanan atau ke atas. Berapa banyak jalur berbeda?', '6', 'Setiap jalur terdiri dari 2 langkah kanan dan 2 langkah atas. Banyak cara memilih 2 dari 4 langkah sebagai langkah kanan adalah 6.'),
+    isi('kombinatorika-dasar', 'Sebuah papan berpetak berukuran 2 × 2 (2 kotak ke kanan dan 2 kotak ke atas). Kamu berjalan di sepanjang garis-garis papan dari pojok kiri bawah ke pojok kanan atas, hanya boleh ke kanan atau ke atas. Berapa banyak jalur berbeda?', '6', 'Setiap jalur terdiri dari 2 langkah kanan dan 2 langkah atas. Banyak cara memilih 2 dari 4 langkah sebagai langkah kanan adalah 6.'),
 
     isi('geometri-dasar', 'Dua sudut sebuah segitiga besarnya 50° dan 60°. Berapa derajat sudut ketiganya?', '70', '180 − 50 − 60 = 70.'),
     isi('geometri-dasar', 'Berapa derajat jumlah sudut dalam sebuah segi enam?', '720', 'Segi enam dapat dibagi menjadi 4 segitiga. 4 × 180 = 720.'),
@@ -271,7 +272,7 @@
     bukti('bukti-pertama', 'Buktikan bahwa jumlah dua bilangan ganjil selalu genap.',
       'Tulis kedua bilangan sebagai 2a + 1 dan 2b + 1, dengan a dan b bilangan bulat. Jumlahnya 2a + 2b + 2 = 2(a + b + 1), yaitu 2 kali suatu bilangan bulat. Jadi jumlahnya genap.'),
     bukti('bukti-pertama', 'Buktikan bahwa hasil kali dua bilangan bulat berurutan selalu genap.',
-      'Dari dua bilangan berurutan n dan n + 1, tepat satu yang genap. Hasil kali yang salah satu faktornya genap pasti genap. Jadi n(n + 1) genap.'),
+      'Jika n genap, maka n sendiri genap. Jika n ganjil, maka n + 1 genap. Jadi dari dua bilangan berurutan n dan n + 1 selalu ada satu yang genap. Hasil kali yang salah satu faktornya genap pasti genap. Jadi n(n + 1) genap.'),
     bukti('bukti-pertama', 'Buktikan bahwa jumlah tiga bilangan bulat berurutan selalu habis dibagi 3.',
       'Tulis ketiganya sebagai n − 1, n, dan n + 1. Jumlahnya (n − 1) + n + (n + 1) = 3n, yaitu kelipatan 3.'),
     bukti('bukti-pertama', 'Buktikan bahwa kuadrat bilangan ganjil selalu bersisa 1 jika dibagi 8.',
@@ -304,11 +305,11 @@
     bukti('ol-geometri', 'Buktikan bahwa ketiga garis sumbu sisi-sisi sebuah segitiga berpotongan di satu titik.',
       String.raw`Misalkan segitiganya $ABC$. Garis sumbu $AB$ dan garis sumbu $BC$ tidak sejajar (karena $AB$ dan $BC$ tidak sejajar), jadi keduanya berpotongan di suatu titik $O$. Karena $O$ pada garis sumbu $AB$, $OA = OB$. Karena $O$ pada garis sumbu $BC$, $OB = OC$. Maka $OA = OC$, sehingga $O$ berjarak sama dari $A$ dan $C$, yang berarti $O$ terletak pada garis sumbu $AC$. Jadi ketiga garis sumbu melalui $O$.`),
     bukti('ol-geometri', String.raw`$AB$ adalah diameter sebuah lingkaran dan $C$ titik lain pada lingkaran itu. Buktikan bahwa $\angle ACB = 90^\circ$.`,
-      String.raw`Misalkan $O$ pusat lingkaran, sehingga $OA = OB = OC$. Segitiga $OAC$ sama kaki, jadi $\angle OAC = \angle OCA = \alpha$. Segitiga $OBC$ sama kaki, jadi $\angle OBC = \angle OCB = \beta$. Dalam segitiga $ABC$, $\angle A = \alpha$, $\angle B = \beta$, dan $\angle C = \alpha + \beta$. Jumlah sudut segitiga: $\alpha + \beta + (\alpha + \beta) = 180^\circ$, maka $\alpha + \beta = 90^\circ$. Jadi $\angle ACB = 90^\circ$.`),
-    bukti('ol-geometri', String.raw`Segi empat $ABCD$ semua titik sudutnya terletak pada satu lingkaran. Buktikan bahwa $\angle A + \angle C = 180^\circ$. (Teorema sudut keliling boleh dipakai.)`,
-      String.raw`Sudut keliling besarnya setengah sudut pusat yang menghadap busur yang sama. $\angle A$ menghadap busur $BD$ yang memuat $C$, dan $\angle C$ menghadap busur $BD$ yang memuat $A$. Kedua busur itu bersama-sama membentuk satu lingkaran penuh, jadi jumlah kedua sudut pusatnya $360^\circ$. Maka $\angle A + \angle C = \frac{1}{2} \times 360^\circ = 180^\circ$.`),
+      String.raw`Misalkan $O$ pusat lingkaran, sehingga $OA = OB = OC$. Segitiga $OAC$ sama kaki, jadi $\angle OAC = \angle OCA = \alpha$. Segitiga $OBC$ sama kaki, jadi $\angle OBC = \angle OCB = \beta$. Karena $O$ terletak pada ruas $AB$, sinar $CO$ berada di dalam sudut $ACB$. Maka dalam segitiga $ABC$, $\angle A = \alpha$, $\angle B = \beta$, dan $\angle C = \alpha + \beta$. Jumlah sudut segitiga: $\alpha + \beta + (\alpha + \beta) = 180^\circ$, maka $\alpha + \beta = 90^\circ$. Jadi $\angle ACB = 90^\circ$.`),
+    bukti('ol-geometri', String.raw`Segi empat konveks $ABCD$ semua titik sudutnya terletak pada satu lingkaran, dengan urutan $A$, $B$, $C$, $D$. Buktikan bahwa $\angle A + \angle C = 180^\circ$. (Teorema sudut keliling boleh dipakai.)`,
+      String.raw`Sudut keliling besarnya setengah sudut pusat yang menghadap busur yang sama; ini berlaku juga untuk busur yang lebih besar dari setengah lingkaran. $\angle A$ menghadap busur $BD$ yang memuat $C$, dan $\angle C$ menghadap busur $BD$ yang memuat $A$. Kedua busur itu bersama-sama membentuk satu lingkaran penuh, jadi jumlah kedua sudut pusatnya $360^\circ$. Maka $\angle A + \angle C = \frac{1}{2} \times 360^\circ = 180^\circ$.`),
     bukti('ol-geometri', String.raw`Pada segitiga $ABC$, $M$ adalah titik tengah $BC$. Buktikan bahwa $AM < \frac{AB + AC}{2}$.`,
-      String.raw`Cerminkan $A$ terhadap $M$ menjadi titik $D$, sehingga $M$ titik tengah $AD$ dan $AD = 2 \cdot AM$. Karena $M$ juga titik tengah $BC$, diagonal-diagonal segi empat $ABDC$ saling membagi dua, jadi $ABDC$ jajargenjang dan $BD = AC$. Titik $A$, $B$, $D$ tidak segaris, jadi pada segitiga $ABD$ berlaku ketaksamaan segitiga: $AD < AB + BD = AB + AC$. Maka $2 \cdot AM < AB + AC$, yaitu $AM < \frac{AB + AC}{2}$.`),
+      String.raw`Cerminkan $A$ terhadap $M$ menjadi titik $D$, sehingga $M$ titik tengah $AD$ dan $AD = 2 \cdot AM$. Karena $M$ juga titik tengah $BC$, diagonal-diagonal segi empat $ABDC$ saling membagi dua, jadi $ABDC$ jajargenjang dan $BD = AC$. Titik $A$, $B$, $D$ tidak segaris: jika segaris, maka $M$ (yang terletak pada $AD$) berada pada garis $AB$, sehingga $C$ (yang terletak pada garis $BM$) juga berada pada garis $AB$, padahal $ABC$ segitiga. Jadi pada segitiga $ABD$ berlaku ketaksamaan segitiga: $AD < AB + BD = AB + AC$. Maka $2 \cdot AM < AB + AC$, yaitu $AM < \frac{AB + AC}{2}$.`),
 
     bukti('ol-teori-bilangan', String.raw`Buktikan bahwa $\sqrt{2}$ irasional.`,
       String.raw`Andaikan $\sqrt{2}$ rasional: $\sqrt{2} = \frac{p}{q}$ dengan $p$ dan $q$ bilangan bulat positif yang tidak punya faktor persekutuan selain 1. Maka $p^2 = 2q^2$, jadi $p^2$ genap, sehingga $p$ genap. Tulis $p = 2r$. Maka $4r^2 = 2q^2$, jadi $q^2 = 2r^2$, sehingga $q$ genap. Jadi $p$ dan $q$ sama-sama genap, bertentangan dengan pengandaian bahwa keduanya tidak punya faktor persekutuan. Jadi $\sqrt{2}$ irasional.`),
@@ -347,11 +348,11 @@
     pola('pola-abc', ['🍎', '🍌', '🍇', '🍎', '🍌', '🍇', '🍎'], '🍌', ['🍇', '🍌', '🍎']),
     pola('pola-abc', ['🔴', '🔵', '🔵', '🔴', '🔵', '🔵', '🔴'], '🔵', ['🔴', '🟢', '🔵']),
     pola('pola-abc', ['🐶', '🐶', '🐱', '🐶', '🐶', '🐱'], '🐶', ['🐱', '🐶', '🐭']),
-    pola('pola-abc', ['🌞', '🌙', '🌳', '🌞', '🌙'], '🌳', ['🌞', '🌳', '🌙']),
-    pola('pola-abc', ['⚽', '🎈', '🎈', '⚽', '🎈'], '🎈', ['🎈', '⚽', '🍎']),
+    pola('pola-abc', ['🌞', '🌙', '🌳', '🌞', '🌙', '🌳', '🌞', '🌙'], '🌳', ['🌞', '🌳', '🌙']),
+    pola('pola-abc', ['⚽', '🎈', '🎈', '⚽', '🎈', '🎈', '⚽', '🎈'], '🎈', ['🎈', '⚽', '🍎']),
     pola('pola-abc', ['🟢', '🟡', '🔴', '🟢', '🟡', '🔴'], '🟢', ['🔴', '🟡', '🟢']),
-    pola('pola-abc', ['🚌', '🚌', '🚗', '🚌', '🚌'], '🚗', ['🚌', '🚗', '🐟']),
-    pola('pola-abc', ['🍓', '🍊', '🍇', '🍓'], '🍊', ['🍊', '🍇', '🍓']),
+    pola('pola-abc', ['🚌', '🚌', '🚗', '🚌', '🚌', '🚗', '🚌', '🚌'], '🚗', ['🚌', '🚗', '🐟']),
+    pola('pola-abc', ['🍓', '🍊', '🍇', '🍓', '🍊', '🍇', '🍓'], '🍊', ['🍊', '🍇', '🍓']),
 
     pola('pola-tumbuh', ['2', '3', '4', '5'], '6', ['6', '7', '5']),
     pola('pola-tumbuh', ['10', '9', '8', '7'], '6', ['5', '6', '8']),
@@ -442,8 +443,8 @@
     bukti('ol-kombinatorika', String.raw`Buktikan bahwa himpunan dengan $n$ anggota memiliki tepat $2^n$ himpunan bagian.`,
       String.raw`Sebut anggotanya $a_1, a_2, \dots, a_n$. Sebuah himpunan bagian ditentukan sepenuhnya oleh keputusan untuk setiap $a_i$: masuk atau tidak. Ada 2 pilihan untuk setiap anggota, pilihan-pilihan itu saling bebas, dan rangkaian pilihan yang berbeda menghasilkan himpunan bagian yang berbeda. Menurut aturan perkalian, banyak himpunan bagian adalah $2 \cdot 2 \cdots 2 = 2^n$ (termasuk himpunan kosong dan himpunan itu sendiri).`),
 
-    bukti('ol-geometri', String.raw`Buktikan bahwa jumlah sudut dalam segi-$n$ konveks adalah $(n - 2) \cdot 180^\circ$.`,
-      String.raw`Pilih satu titik sudut $A$ dan tarik semua diagonal dari $A$. Karena segi banyaknya konveks, diagonal-diagonal itu berada di dalam segi banyak dan membaginya menjadi $n - 2$ segitiga. Sudut-sudut semua segitiga itu bersama-sama tepat membentuk sudut-sudut dalam segi banyak. Setiap segitiga berjumlah sudut $180^\circ$, jadi jumlah sudut dalam segi-$n$ adalah $(n - 2) \cdot 180^\circ$.`),
+    bukti('ol-geometri', String.raw`Buktikan bahwa jumlah sudut dalam segi-$n$ konveks ($n \ge 3$) adalah $(n - 2) \cdot 180^\circ$.`,
+      String.raw`Pilih satu titik sudut $A$ dan tarik semua diagonal dari $A$. Karena segi banyaknya konveks, diagonal-diagonal itu berada di dalam segi banyak. Dari $A$ ada $n - 3$ diagonal (ke setiap titik sudut selain $A$ dan dua tetangganya), dan $n - 3$ diagonal itu membagi segi banyak menjadi $n - 2$ segitiga. Sudut-sudut semua segitiga itu bersama-sama tepat membentuk sudut-sudut dalam segi banyak. Setiap segitiga berjumlah sudut $180^\circ$, jadi jumlah sudut dalam segi-$n$ adalah $(n - 2) \cdot 180^\circ$.`),
     bukti('ol-geometri', String.raw`Pada segitiga $ABC$ diketahui $AB = AC$. Buktikan bahwa $\angle B = \angle C$.`,
       String.raw`Misalkan $M$ titik tengah $BC$. Pada segitiga $ABM$ dan $ACM$ berlaku $AB = AC$ (diketahui), $BM = CM$ (karena $M$ titik tengah), dan $AM = AM$ (sisi bersama). Jadi kedua segitiga kongruen (sisi-sisi-sisi), sehingga sudut-sudut yang bersesuaian sama besar: $\angle ABM = \angle ACM$, yaitu $\angle B = \angle C$.`),
 
@@ -452,6 +453,92 @@
     bukti('ol-teori-bilangan', String.raw`Misalkan $p$ bilangan prima dengan $p > 3$. Buktikan bahwa $p^2 - 1$ habis dibagi 24.`,
       String.raw`Tulis $p^2 - 1 = (p - 1)(p + 1)$. Karena $p$ prima dan $p > 3$, $p$ ganjil, jadi $p - 1$ dan $p + 1$ adalah dua bilangan genap berurutan. Salah satunya kelipatan 4, sehingga hasil kalinya habis dibagi $2 \cdot 4 = 8$. Selanjutnya, di antara tiga bilangan berurutan $p - 1$, $p$, $p + 1$ ada satu kelipatan 3; itu bukan $p$, karena $p$ prima dan $p > 3$. Jadi $(p - 1)(p + 1)$ habis dibagi 3. Karena 8 dan 3 relatif prima, $p^2 - 1$ habis dibagi 24.`),
   ];
+
+  // ================= Soal buatan mesin =================
+  // Dibangkitkan dari bibit tetap, jadi daftar dan id-nya selalu sama di setiap perangkat. Kunci dihitung, bukan diketik.
+  // Jangan mengubah urutan, jumlah, atau bibit di bagian ini: id soal buatan akan bergeser dan catatan lama tidak cocok lagi.
+  // Menambah soal buatan baru: tambahkan panggilan tambah(...) di AKHIR fungsi.
+  function buatan() {
+    let bibit = 20261127;
+    const acak = n => { // mulberry32: hasil sama di semua mesin JavaScript
+      bibit = (bibit + 0x6d2b79f5) | 0;
+      let t = Math.imul(bibit ^ (bibit >>> 15), 1 | bibit);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return Math.floor((((t ^ (t >>> 14)) >>> 0) / 4294967296) * n);
+    };
+    const antara = (a, b) => a + acak(b - a + 1);
+    const ambil = daftar => daftar[acak(daftar.length)];
+    const kocok = daftar => { for (let i = daftar.length - 1; i > 0; i--) { const j = acak(i + 1); [daftar[i], daftar[j]] = [daftar[j], daftar[i]]; } return daftar; };
+    const beda2 = daftar => { const a = ambil(daftar); let b; do b = ambil(daftar); while (b === a); return [a, b]; };
+    const BENDA = ['🍎', '🍌', '🍇', '🍊', '🍓', '🐶', '🐱', '🐭', '🐘', '🐟', '🐦', '🚗', '🚌', '🌙', '🌞', '🌳', '🌸', '⚽', '🎈'];
+    const POLA = BENDA.concat(['🔴', '🔵', '🟢', '🟡']);
+    // tiga pilihan angka: kunci dan dua tetangga terdekat yang berbeda, di dalam [lo, hi]
+    const tigaAngka = (n, lo, hi) => { const s = new Set([n]); while (s.size < 3) { const k = n + antara(-2, 2); if (k >= lo && k <= hi) s.add(k); } return kocok([...s]); };
+
+    const hasil = [];
+    const sidik = q => [q.skill, q.q, q.gambar || '', q.gambar ? '' : (q.pilihan || []).join(',')].join('|');
+    const ada = new Set(SOAL.map(sidik));
+    // tambah n soal unik; soal yang sama dengan soal yang sudah ada dibuang tanpa memakai nomor id
+    const tambah = (n, buat) => {
+      for (let k = 0, coba = 0; k < n && coba < n * 80; coba++) {
+        const cadang = { ...nomor };
+        const q = buat();
+        if (ada.has(sidik(q))) { Object.assign(nomor, cadang); continue; }
+        ada.add(sidik(q));
+        hasil.push(q);
+        k++;
+      }
+    };
+
+    tambah(16, () => { const n = antara(1, 5); return hitung('hitung-5', ambil(BENDA), n, tigaAngka(n, 1, 5)); });
+    tambah(24, () => { const n = antara(6, 10); return hitung('hitung-10', ambil(BENDA), n, tigaAngka(n, 4, 10)); });
+    tambah(24, () => { const [a, b] = beda2(BENDA); const [na, nb] = beda2([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]); return banding(a, na, b, nb, ambil(['banyak', 'sedikit'])); });
+    tambah(16, () => {
+      const [a, b] = beda2(POLA), n = antara(4, 6);
+      let c; do c = ambil(POLA); while (c === a || c === b);
+      const deret = Array.from({ length: n }, (_, i) => (i % 2 ? b : a));
+      return pola('pola-ab', deret, n % 2 ? b : a, kocok([a, b, c]));
+    });
+    tambah(16, () => {
+      const [a, b] = beda2(POLA);
+      let c; do c = ambil(POLA); while (c === a || c === b);
+      const bentuk = ambil([[a, b, c], [a, a, b], [a, b, b]]), n = antara(6, 8); // selalu dua periode penuh terlihat
+      let lain; do lain = ambil(POLA); while (bentuk.includes(lain));
+      const pilihan = [...new Set(bentuk)];
+      if (pilihan.length < 3) pilihan.push(lain);
+      return pola('pola-abc', Array.from({ length: n }, (_, i) => bentuk[i % 3]), bentuk[n % 3], kocok(pilihan));
+    });
+    tambah(12, () => {
+      const langkah = ambil([1, 2, 3, 5]) * ambil([1, -1]);
+      const awal = langkah > 0 ? antara(1, 6) : antara(4 * -langkah, 4 * -langkah + 6);
+      const deret = [0, 1, 2, 3].map(i => awal + i * langkah), berikut = awal + 4 * langkah;
+      return pola('pola-tumbuh', deret.map(String), String(berikut), tigaAngka(berikut, 0, 99).map(String));
+    });
+    tambah(40, () => {
+      if (acak(2)) return hit('tambah-kurang', antara(11, 499), '+', antara(11, 499));
+      const a = antara(30, 999);
+      return hit('tambah-kurang', a, '−', antara(11, a - 1));
+    });
+    tambah(40, () => {
+      if (acak(2)) return hit('kali-bagi', antara(2, 12), '×', antara(2, 12));
+      const b = antara(2, 12);
+      return hit('kali-bagi', b * antara(2, 12), ':', b);
+    });
+    tambah(20, () => { const b = ambil([2, 3, 4, 5, 6, 8, 10]); return dari(antara(1, b - 1), b, b * antara(1, 9)); });
+    tambah(20, () => {
+      if (acak(3) === 0) { // dikali tetap
+        const kali = ambil([2, 3]), awal = antara(1, 5), d = [0, 1, 2, 3].map(i => awal * kali ** i);
+        return isi('pola-bilangan', 'Lanjutkan: ' + d.join(', ') + ', ...', String(d[3] * kali), 'Setiap langkah dikali ' + kali + '. ' + d[3] + ' × ' + kali + ' = ' + d[3] * kali + '.');
+      }
+      const beda = antara(2, 12), naik = acak(2) === 1;
+      const awal = naik ? antara(1, 20) : antara(4 * beda + 1, 4 * beda + 20);
+      const d = [0, 1, 2, 3].map(i => awal + (naik ? i : -i) * beda), berikut = naik ? d[3] + beda : d[3] - beda;
+      return isi('pola-bilangan', 'Lanjutkan: ' + d.join(', ') + ', ...', String(berikut),
+        'Setiap langkah ' + (naik ? 'bertambah ' : 'berkurang ') + beda + '. ' + d[3] + (naik ? ' + ' : ' − ') + beda + ' = ' + berikut + '.');
+    });
+    return hasil;
+  }
+  SOAL.push(...buatan());
 
   root.Bank = { TAHAP, SKILLS, HINTS, STRATEGI, JENIS_SALAH, SOAL };
 })(globalThis);

@@ -65,13 +65,16 @@
       .map(daftar => daftar.reduce((a, b) => (kali(b) < kali(a) ? b : a)));
   }
 
-  // Jawaban ketik: abaikan spasi dan huruf besar; untuk kunci bilangan bulat, 30.000 sama dengan 30000.
+  // Jawaban ketik: abaikan spasi dan huruf besar. Untuk kunci bilangan bulat, 30.000 sama dengan 30000,
+  // dan satuan atau awalan diterima ("70°", "Rp 8.000", "x = 6", "hari ke-8") selama hanya ada satu bilangan.
   const rapi = s => String(s).trim().toLowerCase().replace(/\s+/g, '');
   function cekIsi(masukan, kunci) {
-    let a = rapi(masukan);
     const k = rapi(kunci);
-    if (/^\d+$/.test(k)) a = a.replace(/[.,](?=\d{3}(\D|$))/g, '').replace(/^0+(?=\d)/, '');
-    return a === k;
+    if (!/^\d+$/.test(k)) return rapi(masukan) === k;
+    const a = rapi(masukan).replace(/[.,](?=\d{3}(\D|$))/g, '');
+    const angka = a.match(/\d+/g) || [];
+    if (angka.length !== 1 || a.startsWith('-')) return false; // "7.5", "3/4", "2 atau 3", "-5" ditolak
+    return angka[0].replace(/^0+(?=\d)/, '') === k;
   }
 
   // Batas kepercayaan: dipakai untuk soal usulan AI dan soal ketikan pelatih sebelum masuk bank.
@@ -88,5 +91,21 @@
       Number.isInteger(q.jawab) && q.jawab >= 0 && q.jawab < q.pilihan.length;
   }
 
-  root.Model = { cocok, kuasai, terbuka, pilihSoal, ringkas, mulaiDari, tahapAktif, pilihSimulasi, cekIsi, validSoal };
+  // Batas kepercayaan: berkas cadangan yang diimpor. Mengembalikan data yang sudah dibersihkan, atau null.
+  function bacaCadangan(o, skills) {
+    if (!o || typeof o !== 'object' || !Array.isArray(o.riwayat) || !Array.isArray(o.sesi)) return null;
+    const catatan = r => !!r && typeof r.id === 'string' && typeof r.skill === 'string' && Number.isFinite(r.t) && typeof r.benar === 'boolean';
+    const sesi = s => !!s && Number.isFinite(s.t) && Number.isFinite(s.n);
+    if (!o.riwayat.every(catatan) || !o.sesi.every(sesi)) return null;
+    return {
+      riwayat: o.riwayat.map(r => ({ ...r, hint: Number(r.hint) || 0 })),
+      sesi: o.sesi,
+      tambahan: (Array.isArray(o.tambahan) ? o.tambahan : []).filter(q => !!q && typeof q.id === 'string' && validSoal(q, skills)),
+      awal: [1, 2, 3, 4].includes(o.awal) ? o.awal : 1,
+      didampingi: o.didampingi !== false,
+      kenal: true,
+    };
+  }
+
+  root.Model = { cocok, kuasai, terbuka, pilihSoal, ringkas, mulaiDari, tahapAktif, pilihSimulasi, cekIsi, validSoal, bacaCadangan };
 })(globalThis);

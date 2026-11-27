@@ -29,6 +29,15 @@ Perintah ini menyusun folder `dist/` yang bisa ditaruh di hosting statis mana pu
 
 Untuk memperbarui situs: jalankan `npm run build`, lalu dorong isi `dist/` ke cabang `gh-pages`.
 
+Versi statis juga bisa dipasang ke layar utama dan dibuka tanpa internet (`manifest.webmanifest`, `sw.js`).
+
+## Profil, cadangan, dan pengguna baru
+
+- **Profil:** beberapa profil per perangkat, masing-masing dengan catatan sendiri. Dibuka dari nama profil di pojok kiri atas beranda.
+- **Cadangan:** tab Data punya ekspor dan impor berkas JSON. Impor menimpa catatan profil aktif setelah konfirmasi, dan berkas yang rusak ditolak. Beranda mengingatkan bila 14 hari belum ada cadangan.
+- **Pengguna baru** melihat pengantar singkat: penjelasan untuk orang tua, pilihan tahap, dan apakah anak didampingi. Anak yang belajar sendiri tetap diminta menceritakan caranya, tanpa penilaian orang tua.
+- **Tab Panduan** di layar orang tua / pelatih menjelaskan cara kerja, peran orang dewasa, dan privasi.
+
 ## Empat tahap
 
 | Tahap | Usia | Bentuk soal | Yang dilatih selain matematika | Peran AI |
@@ -55,7 +64,7 @@ Requirement tampilan ada di `../docs/04-requirement-ui-ux.md`. Ringkasnya: tiga 
 
 | Berkas | Isi |
 | --- | --- |
-| `soal.js` | Peta 23 keterampilan, petunjuk lima tingkat, dan 282 soal (120, 88, 50, 24 per tahap) |
+| `soal.js` | Peta 23 keterampilan, petunjuk lima tingkat, dan 510 soal (228, 208, 50, 24 per tahap): 282 ditulis tangan dan 228 dibangkitkan mesin dari bibit tetap dengan kunci terhitung |
 | `model.js` | Model siswa dan aturan: pemilihan soal, prasyarat, pemeriksaan jawaban ketik, pemilihan soal simulasi |
 | `app.js`, `index.html` | Tampilan latihan, simulasi lomba, dan layar orang tua / pelatih |
 | `server.js` | Penyaji berkas dan perantara ke Claude (ringkasan, usulan soal, pertanyaan pancingan, pembanding bukti) |
@@ -64,7 +73,8 @@ Requirement tampilan ada di `../docs/04-requirement-ui-ux.md`. Ringkasnya: tiga 
 ## Hal yang perlu diketahui
 
 - **Bank soal tahap 4 baru tingkat awal olimpiade.** Ke-24 soalnya adalah bukti klasik (ketaksamaan dasar, sarang merpati, √2 irasional, dan sejenisnya), jauh di bawah tingkat IMO. Soal tingkat lomba ditambahkan lewat "Tambah soal bukti" dari pelatih atau arsip lomba, lengkap dengan solusinya.
-- **Semua soal dan solusi ditulis AI dan belum ditinjau manusia.** Kunci jawaban tahap 1 dan soal hitung tahap 2 dihitung otomatis; sisanya diketik dan perlu diperiksa.
+- **Soal dan solusi ditulis AI dan belum ditinjau guru.** Ke-282 soal tulisan tangan sudah diperiksa ulang satu kali oleh peninjau AI terpisah: tidak ditemukan kunci atau bukti yang salah, dan soal yang ambigu serta celah kecil di lima bukti sudah diperbaiki. Itu bukan pengganti tinjauan manusia.
+- **Jawaban ketik menerima satuan dan awalan** ("70°", "Rp 8.000", "x = 6") selama hanya ada satu bilangan.
 - **Nilai bukti adalah nilai sendiri.** App tidak bisa memastikan sebuah bukti benar. Tulisan anak tersimpan di jurnal supaya pelatih bisa memeriksanya.
 - **Rumus ditulis dalam LaTeX di antara tanda dolar** (`$\frac{a}{b}$`, atau `$$...$$` untuk baris tersendiri) dan dirender KaTeX, yang disajikan dari komputer sendiri sehingga tablet tidak butuh internet. Ini berlaku di soal, solusi, tulisan anak, dan jawaban AI; kolom tulis bukti punya pratinjau. Soal tahap 4 sudah memakai LaTeX; soal tahap 2 dan 3 masih memakai teks biasa (², √). `npm test` memeriksa bahwa setiap rumus di bank soal bisa dirender.
 - **Petunjuk berlaku per jenis keterampilan, bukan per soal.**

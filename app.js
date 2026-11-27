@@ -2,15 +2,28 @@
 // Keputusan (soal berikutnya, kapan bantuan terbuka) ada di model.js dan di sini sebagai aturan, bukan di AI.
 const { TAHAP, SKILLS, SOAL, HINTS, STRATEGI, JENIS_SALAH } = globalThis.Bank;
 const M = globalThis.Model;
-const KUNCI = 'pendamping-v1', KUNCI_DRAF = 'pendamping-draf', KUNCI_SIM = 'pendamping-sim';
 const PER_SESI = { 1: 8, 2: 8, 3: 5, 4: 3 };
 const USIA = { 1: '5–7', 2: '8–10', 3: '11–13', 4: '14–18' };
 const LANGKAH = ['Tebak', 'Coba', 'Jelaskan', 'Refleksi'];
 const MIN_DRAF = 30;                    // bantuan untuk soal bukti baru terbuka setelah ada tulisan sepanjang ini
 const WAKTU_SIM = 4.5 * 3600e3;         // simulasi lomba: 4 jam 30 menit
-const kosong = () => ({ riwayat: [], sesi: [], tambahan: [], awal: 1 });
+const kosong = () => ({ riwayat: [], sesi: [], tambahan: [], awal: 1, didampingi: true, kenal: false });
 // Versi statis (misalnya GitHub Pages) tidak punya server, jadi tombol AI disembunyikan. Ditandai oleh build.js.
 const ADA_AI = !document.documentElement.hasAttribute('data-statis');
+
+const baca = kunci => { try { return JSON.parse(localStorage.getItem(kunci)); } catch { return null; } };
+const tulis = (kunci, nilai) => { try { localStorage.setItem(kunci, JSON.stringify(nilai)); } catch { /* draf saja, boleh gagal */ } };
+const buang = kunci => { try { localStorage.removeItem(kunci); } catch { /* abaikan */ } };
+
+// Beberapa profil per perangkat (kakak-adik, atau satu tablet bersama). Tiap profil punya catatan sendiri.
+// Profil pertama memakai kunci lama tanpa akhiran, supaya catatan yang sudah ada tetap terbaca.
+const KUNCI_PROFIL = 'pendamping-profil';
+const profilAwal = baca(KUNCI_PROFIL);
+let profil = profilAwal && Array.isArray(profilAwal.daftar) && profilAwal.daftar.some(p => p && p.id === profilAwal.aktif)
+  ? profilAwal : { aktif: 'utama', daftar: [{ id: 'utama', nama: 'Profil 1' }] };
+const akhiran = id => (id === 'utama' ? '' : ':' + id);
+const K = jenis => 'pendamping-' + jenis + akhiran(profil.aktif);
+const profilAktif = () => profil.daftar.find(p => p.id === profil.aktif);
 
 let data = muat();
 let sesi = null;
@@ -18,16 +31,12 @@ let jam = null;
 
 // shortcut: localStorage (batas sekitar 5 MB) cukup untuk beberapa tahun catatan; pindah ke IndexedDB atau berkas saat ekspor mendekati 3 MB
 function muat() {
-  try { return { ...kosong(), ...JSON.parse(localStorage.getItem(KUNCI)) }; } catch { return kosong(); }
+  try { return { ...kosong(), ...JSON.parse(localStorage.getItem(K('v1'))) }; } catch { return kosong(); }
 }
 function simpan() {
-  try { localStorage.setItem(KUNCI, JSON.stringify(data)); }
+  try { localStorage.setItem(K('v1'), JSON.stringify(data)); }
   catch { alert('Data tidak bisa disimpan di perangkat ini. Ekspor data dari layar orang tua supaya tidak hilang.'); }
 }
-const baca = kunci => { try { return JSON.parse(localStorage.getItem(kunci)); } catch { return null; } };
-const tulis = (kunci, nilai) => { try { localStorage.setItem(kunci, JSON.stringify(nilai)); } catch { /* draf saja, boleh gagal */ } };
-const buang = kunci => { try { localStorage.removeItem(kunci); } catch { /* abaikan */ } };
-
 const bank = () => SOAL.concat(data.tambahan);
 const skills = () => M.mulaiDari(SKILLS, data.awal);
 const tahapKini = () => M.tahapAktif(data.riwayat, skills());
@@ -142,15 +151,15 @@ function beranda() {
   const catatanMinggu = data.riwayat.filter(r => r.t > seminggu);
   const menebak = catatanMinggu.filter(r => r.tebak);
   const berikut = M.pilihSoal(bank(), data.riwayat, daftar, 0);
-  const simJalan = baca(KUNCI_SIM);
+  const simJalan = baca(K('sim'));
   const simSiap = simJalan || M.pilihSimulasi(bank(), data.riwayat, daftar).length === 3;
   // peta: keterampilan tahap berjalan, ditambah keterampilan tahap sebelumnya yang masih dilatih
   const peta = ring.filter(x => x.tahap === t || (x.terbuka && !x.kuasai));
 
   layar(
     el('header', { class: 'kepala' },
-      el('span', { class: 'merek' }, 'Pendamping Matematika · Tahap ' + TAHAP[t]),
-      tombol('Orang tua / pelatih', () => orangTua(), 'kecil senyap', 'orang')),
+      tombol(profilAktif().nama + ' · Tahap ' + TAHAP[t], layarProfil, 'kecil senyap', 'orang'),
+      tombol('Orang tua / pelatih', () => orangTua(), 'kecil senyap')),
 
     el('section', { class: 'kartu sambut' },
       maskot(),
@@ -158,6 +167,11 @@ function beranda() {
       berikut && el('p', { class: 'ortu' }, 'Berikutnya: ' + SKILLS.find(s => s.id === berikut.skill).nama),
       tombol(kecil ? 'Main' : 'Mulai latihan', () => mulai(false), 'utama', 'play'),
       simSiap && tombol(simJalan ? 'Lanjutkan simulasi lomba' : 'Simulasi lomba', simulasi, 'kecil', 'piala')),
+
+    // Pengingat cadangan: data hanya ada di peramban ini, jadi cadangan berkala adalah satu-satunya pengaman.
+    data.riwayat.length >= 20 && Date.now() - (data.cadangan || 0) > 14 * 864e5 && el('section', { class: 'kartu kolom tengah' },
+      el('p', { class: 'ortu' }, 'Orang tua: catatan belajar belum dicadangkan dalam 14 hari terakhir. Catatan hanya tersimpan di perangkat ini.'),
+      el('div', { class: 'baris' }, tombol('Buka cadangan', () => orangTua('data'), 'kecil', 'unduh'))),
 
     kecil
       ? el('section', { class: 'kartu kolom tengah' },
@@ -236,9 +250,9 @@ function tampil(q) {
     bukaAlat = () => { masukan.disabled = kirim.disabled = false; masukan.focus(); };
   } else {
     const tulisan = kotak('Tulis buktimu di sini, langkah demi langkah. Rumus boleh ditulis sebagai $a^2 + b^2$', 14);
-    const draf = baca(KUNCI_DRAF);
+    const draf = baca(K('draf'));
     if (draf && draf.id === q.id) tulisan.value = draf.teks; // tulisan yang belum selesai tidak hilang saat halaman tertutup
-    tulisan.addEventListener('input', () => tulis(KUNCI_DRAF, { id: q.id, teks: tulisan.value }));
+    tulisan.addEventListener('input', () => tulis(K('draf'), { id: q.id, teks: tulisan.value }));
     alat = el('div', { class: 'kerja kolom' }, tulisan, pratinjau(tulisan),
       el('div', { class: 'baris' },
         tombol('Selesai menulis', () => selesaiBukti(tulisan), 'utama'),
@@ -385,6 +399,12 @@ function tampil(q) {
   // Langkah 3: jelaskan cara berpikir.
   function jelaskan() {
     keLangkah(3);
+    if (kecil && data.didampingi === false) {
+      const ajak = 'Sekarang ceritakan caramu dengan suara, seperti menjelaskan ke teman.';
+      isiBawah(lencana('benar', 'Betul'), el('p', {}, ajak),
+        el('div', { class: 'baris' }, tombol('Sudah kuceritakan', () => catat(), '', 'centang')));
+      return ucap('Betul! ' + ajak);
+    }
     if (kecil) {
       const nilai = v => { r.jelas = v; catat(); };
       isiBawah(
@@ -409,7 +429,7 @@ function tampil(q) {
     if (r.benar === null) r.benar = false;
     data.riwayat.push(r);
     simpan();
-    buang(KUNCI_DRAF);
+    buang(K('draf'));
     sesi.n++;
     if (sesi.tes) return soalBerikut(); // tes: tanpa umpan balik per soal
     keLangkah(4);
@@ -478,11 +498,13 @@ function selesai() {
       bintang(hasil.length, sendiri),
       el('p', {}, hasil.length + ' soal dikerjakan, ' + sendiri + ' benar sendiri.'),
       el('p', {}, (kecil ? 'Tebakanmu cocok ' : 'Perkiraanmu tepat ') + menebak.filter(M.cocok).length + ' dari ' + menebak.length + ' kali.')),
-    el('section', { class: 'bawah' },
-      el('p', { class: 'ortu' }, kecil ? 'Orang tua: siapa yang mengajak main hari ini?' : 'Siapa yang memulai sesi ini?'),
-      el('div', { class: 'baris' },
-        tombol(kecil ? 'Anak sendiri' : 'Aku sendiri', () => tutup('anak'), 'kecil'),
-        tombol(kecil ? 'Orang tua' : 'Diingatkan orang lain', () => tutup('ortu'), 'kecil'))),
+    kecil && data.didampingi === false
+      ? el('div', { class: 'baris' }, tombol('Selesai', () => tutup(null), 'utama'))
+      : el('section', { class: 'bawah' },
+        el('p', { class: 'ortu' }, kecil ? 'Orang tua: siapa yang mengajak main hari ini?' : 'Siapa yang memulai sesi ini?'),
+        el('div', { class: 'baris' },
+          tombol(kecil ? 'Anak sendiri' : 'Aku sendiri', () => tutup('anak'), 'kecil'),
+          tombol(kecil ? 'Orang tua' : 'Diingatkan orang lain', () => tutup('ortu'), 'kecil'))),
   );
 }
 
@@ -490,15 +512,15 @@ function selesai() {
 
 function simulasi() {
   tema(4);
-  let sim = baca(KUNCI_SIM);
+  let sim = baca(K('sim'));
   if (!sim) {
     const pilihan = M.pilihSimulasi(bank(), data.riwayat, skills());
     if (pilihan.length < 3) return beranda();
     sim = { ids: pilihan.map(q => q.id), jawaban: ['', '', ''], prediksi: null, mulai: null, kumpul: false };
   }
   const soal = sim.ids.map(id => bank().find(q => q.id === id)).filter(Boolean);
-  if (soal.length < 3) { buang(KUNCI_SIM); return beranda(); }
-  const simpanSim = () => tulis(KUNCI_SIM, sim);
+  if (soal.length < 3) { buang(K('sim')); return beranda(); }
+  const simpanSim = () => tulis(K('sim'), sim);
 
   if (sim.prediksi === null) {
     return layar(
@@ -563,7 +585,7 @@ function simulasi() {
         menit: Math.round((sim.selesai - sim.mulai) / 60000), analisis: jawab.map(j => j.value.trim()),
       });
       simpan();
-      buang(KUNCI_SIM);
+      buang(K('sim'));
       layar(
         el('section', { class: 'kartu sambut' },
           el('h1', {}, 'Hasil tersimpan'),
@@ -578,7 +600,7 @@ function simulasi() {
 
 // ---------- Layar orang tua / pelatih: Ringkasan, Jurnal, Bank soal, Data ----------
 
-const TAB = { ringkasan: 'Ringkasan', jurnal: 'Jurnal', bank: 'Bank soal', data: 'Data' };
+const TAB = { ringkasan: 'Ringkasan', jurnal: 'Jurnal', bank: 'Bank soal', data: 'Data', panduan: 'Panduan' };
 
 function orangTua(tab = 'ringkasan') {
   tema(4);
@@ -588,7 +610,7 @@ function orangTua(tab = 'ringkasan') {
   const persen = (a, b) => (b ? Math.round((100 * a) / b) + '%' : '-');
   const sel = (...isi) => isi.map(x => el('td', {}, String(x)));
   const tanggal = t => new Date(t).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
-  const panel = { ringkasan: panelRingkasan, jurnal: panelJurnal, bank: panelBank, data: panelData }[tab];
+  const panel = { ringkasan: panelRingkasan, jurnal: panelJurnal, bank: panelBank, data: panelData, panduan: panelPanduan }[tab];
 
   layar(
     el('header', { class: 'kepala' },
@@ -608,6 +630,7 @@ function orangTua(tab = 'ringkasan') {
         keluaran.textContent = (await api('/api/ringkasan', { tahap: TAHAP[tahapKini()], ringkasan: ring.filter(x => x.terbuka), sesiTujuhHari: seminggu.map(({ analisis, ...s }) => s) })).teks;
       } catch (e) { keluaran.textContent = e.message; }
     }
+    const tes = data.sesi.filter(s => s.tes && !s.sim).slice(-12).reverse();
     return [
       el('p', {},
         '7 hari terakhir: ' + seminggu.length + ' sesi, ' + seminggu.reduce((j, s) => j + s.n, 0) + ' soal. ' +
@@ -628,6 +651,16 @@ function orangTua(tab = 'ringkasan') {
         tombol('Mulai tes tanpa bantuan', () => mulai(true), 'kecil'),
         ADA_AI && tombol('Ringkasan mingguan (AI)', ringkasanAI, 'kecil')),
       keluaran,
+      // Tes tanpa bantuan dari waktu ke waktu: satu-satunya ukuran kemajuan yang tidak tertolong petunjuk.
+      el('h2', {}, 'Riwayat tes tanpa bantuan'),
+      tes.length
+        ? el('div', { class: 'geser' }, el('table', {},
+          el('tr', {}, ['Tanggal', 'Soal', 'Benar sendiri'].map(h => el('th', { scope: 'col' }, h))),
+          tes.map(s => {
+            const hasil = data.riwayat.filter(r => r.tes && !r.sim && r.t >= s.t).slice(0, s.n);
+            return el('tr', {}, sel(tanggal(s.t), s.n, hasil.filter(r => r.benar).length + ' (' + persen(hasil.filter(r => r.benar).length, hasil.length) + ')'));
+          })))
+        : el('p', { class: 'kosong' }, 'Belum ada tes. Hasil tes akan berjajar di sini supaya kemajuan dari waktu ke waktu terlihat.'),
     ];
   }
 
@@ -715,29 +748,168 @@ function orangTua(tab = 'ringkasan') {
 
   function panelData() {
     function ekspor() {
+      data.cadangan = Date.now();
+      simpan();
       const url = URL.createObjectURL(new Blob([JSON.stringify({ versi: 2, diekspor: new Date().toISOString(), ...data }, null, 2)], { type: 'application/json' }));
       el('a', { href: url, download: 'pendamping-matematika-' + new Date().toISOString().slice(0, 10) + '.json' }).click();
       URL.revokeObjectURL(url);
     }
     function hapus() {
-      if (!confirm('Hapus semua catatan belajar dan soal tambahan di perangkat ini? Ekspor dulu jika masih diperlukan.')) return;
-      data = kosong();
+      if (!confirm('Hapus semua catatan belajar dan soal tambahan profil "' + profilAktif().nama + '"? Ekspor dulu jika masih diperlukan.')) return;
+      data = { ...kosong(), kenal: true, awal: data.awal, didampingi: data.didampingi };
       simpan();
-      buang(KUNCI_DRAF);
-      buang(KUNCI_SIM);
+      buang(K('draf'));
+      buang(K('sim'));
       orangTua('data');
     }
+    const pesanImpor = el('p', { class: 'keluaran', 'aria-live': 'polite' });
+    const pilihBerkas = el('input', {
+      type: 'file', accept: 'application/json,.json', hidden: '', 'aria-label': 'Berkas cadangan',
+      onchange: async e => {
+        const berkas = e.target.files[0];
+        if (!berkas) return;
+        let baru = null;
+        try { baru = M.bacaCadangan(JSON.parse(await berkas.text()), SKILLS); } catch { /* bukan JSON */ }
+        e.target.value = '';
+        if (!baru) { pesanImpor.textContent = 'Berkas ini bukan cadangan Pendamping Matematika yang bisa dibaca.'; return; }
+        if (!confirm('Ganti catatan profil "' + profilAktif().nama + '" dengan isi berkas? Berkas berisi ' + baru.riwayat.length + ' catatan soal dan ' + baru.sesi.length +
+          ' sesi. Catatan yang sekarang (' + data.riwayat.length + ' catatan soal) akan tertimpa.')) return;
+        data = { ...kosong(), ...baru, cadangan: Date.now() };
+        simpan();
+        orangTua('data');
+      },
+    });
     return [
       el('section', { class: 'kartu kolom' },
         el('h2', {}, 'Cadangan'),
         el('p', { class: 'ortu' }, 'Catatan belajar tersimpan di peramban perangkat ini: ' + data.riwayat.length + ' catatan soal dan ' + data.sesi.length + ' sesi. Ekspor secara berkala supaya tidak hilang.'),
-        el('div', { class: 'baris' }, tombol('Ekspor data', ekspor, 'kecil', 'unduh'))),
+        el('div', { class: 'baris' }, tombol('Ekspor data', ekspor, 'kecil', 'unduh'), tombol('Impor dari berkas', () => pilihBerkas.click(), 'kecil')),
+        el('p', { class: 'ortu' }, 'Impor dipakai untuk memulihkan catatan, atau memindahkannya ke perangkat lain. Impor menimpa catatan profil yang sedang aktif.'),
+        pilihBerkas, pesanImpor),
       el('section', { class: 'kartu kolom' },
         el('h2', {}, 'Hapus data'),
-        el('p', { class: 'ortu' }, 'Menghapus semua catatan belajar dan soal tambahan dari perangkat ini. Tidak bisa dibatalkan.'),
+        el('p', { class: 'ortu' }, 'Menghapus semua catatan belajar dan soal tambahan profil "' + profilAktif().nama + '" dari perangkat ini. Tidak bisa dibatalkan.'),
         el('div', { class: 'baris' }, tombol('Hapus semua data', hapus, 'kecil bahaya'))),
+    ];
+  }
+
+  function panelPanduan() {
+    const bagian = (judul, ...isi) => el('section', { class: 'kartu kolom' }, el('h2', {}, judul), isi.map(t => el('p', {}, t)));
+    return [
+      bagian('Cara kerja',
+        'Setiap soal melewati empat langkah: anak menebak dulu seberapa sulit soalnya, mencoba sendiri, menjelaskan caranya, lalu melihat apakah tebakannya cocok dengan hasil.',
+        'Bantuan sengaja terkunci sampai anak mencoba. Petunjuknya bertingkat dan tidak ada yang berisi jawaban.',
+        'Keterampilan baru terbuka setelah keterampilan dasarnya dikuasai, yaitu 4 dari 5 percobaan terakhir benar tanpa bantuan.'),
+      bagian('Peran orang tua dan pelatih',
+        'Untuk anak 5 sampai 7 tahun, duduklah di sampingnya dan dengarkan ia menceritakan caranya. Sesi cukup 10 sampai 15 menit, dan anak boleh berhenti kapan saja.',
+        'Lihat tab Ringkasan seminggu sekali. Kemajuan yang sebenarnya ada di tes tanpa bantuan, bukan di skor latihan.',
+        'Untuk soal bukti, nilai yang tercatat adalah nilai anak sendiri. Tulisan buktinya tersimpan di tab Jurnal supaya bisa Anda periksa.'),
+      bagian('Data dan privasi',
+        'Tidak ada akun dan tidak ada data yang dikirim ke mana pun. Semua catatan tersimpan di peramban perangkat ini.',
+        'Karena itu catatan bisa hilang jika data peramban dihapus, dan tidak otomatis muncul di perangkat lain. Ekspor berkas cadangan secara berkala dari tab Data, lalu impor di perangkat lain bila perlu.',
+        'Di iPad dan iPhone, pasang app ke layar utama (tombol Bagikan, lalu "Tambah ke Layar Utama") supaya catatan tidak dihapus otomatis oleh peramban setelah lama tidak dibuka.'),
+      bagian('Batas app ini',
+        'Soal dan solusi belum seluruhnya ditinjau oleh guru. Jika menemukan soal yang keliru, catat nomornya dan laporkan ke pengelola.',
+        'Soal tahap Olimpiade baru tingkat awal. Untuk persiapan lomba sungguhan, tambahkan soal dari pelatih atau arsip lomba lewat tab Bank soal.'),
     ];
   }
 }
 
-beranda();
+// ---------- Profil ----------
+
+function layarProfil() {
+  tema(4);
+  const nama = el('input', { type: 'text', maxlength: '20', 'aria-label': 'Nama profil baru', placeholder: 'Nama profil baru' });
+  const pesan = el('p', { class: 'keluaran', 'aria-live': 'polite' });
+  const simpanProfil = () => tulis(KUNCI_PROFIL, profil);
+  const pakai = id => { profil.aktif = id; simpanProfil(); data = muat(); mulaiApp(); };
+  function tambah() {
+    const n = nama.value.trim();
+    if (!n) { pesan.textContent = 'Isi nama profil dulu.'; return; }
+    if (profil.daftar.length >= 8) { pesan.textContent = 'Paling banyak 8 profil per perangkat.'; return; }
+    const id = 'p' + Date.now().toString(36);
+    profil.daftar.push({ id, nama: n });
+    pakai(id);
+  }
+  function gantiNama(p) {
+    const n = prompt('Nama profil', p.nama);
+    if (!n || !n.trim()) return;
+    p.nama = n.trim().slice(0, 20);
+    simpanProfil();
+    layarProfil();
+  }
+  function hapus(p) {
+    if (!confirm('Hapus profil "' + p.nama + '" beserta semua catatannya dari perangkat ini? Tidak bisa dibatalkan.')) return;
+    ['v1', 'draf', 'sim'].forEach(j => buang('pendamping-' + j + akhiran(p.id)));
+    profil.daftar = profil.daftar.filter(x => x.id !== p.id);
+    simpanProfil();
+    layarProfil();
+  }
+  layar(
+    el('header', { class: 'kepala' }, el('h1', {}, 'Profil'), tombol('Kembali', beranda, 'kecil senyap', 'kembali')),
+    el('p', { class: 'ortu' }, 'Setiap profil punya catatan belajar sendiri. Nama profil hanya tersimpan di perangkat ini.'),
+    profil.daftar.map(p => {
+      const aktif = p.id === profil.aktif;
+      return el('section', { class: 'kartu baris antara' },
+        el('strong', {}, p.nama + (aktif ? ' (sedang dipakai)' : '')),
+        el('div', { class: 'baris' },
+          !aktif && tombol('Pakai', () => pakai(p.id), 'kecil'),
+          tombol('Ganti nama', () => gantiNama(p), 'kecil senyap'),
+          !aktif && tombol('Hapus', () => hapus(p), 'kecil bahaya')));
+    }),
+    el('section', { class: 'kartu kolom' },
+      el('h2', {}, 'Tambah profil'),
+      el('div', { class: 'baris' }, nama, tombol('Tambah', tambah, 'kecil')),
+      pesan),
+  );
+}
+
+// ---------- Pengantar untuk pengguna baru ----------
+
+function kenalan() {
+  tema(1);
+  let tahap = null, damping = null;
+  const lanjut = tombol('Mulai', () => { data.awal = tahap; data.didampingi = damping; data.kenal = true; simpan(); beranda(); }, 'utama', 'play');
+  lanjut.disabled = true;
+  const grup = (opsi, pilih) => {
+    const tb = opsi.map(([nilai, label, keterangan]) => el('button', {
+      type: 'button', class: 'kecil', 'aria-pressed': 'false',
+      onclick: e => {
+        pilih(nilai);
+        tb.forEach(b => { const ya = b === e.currentTarget; b.classList.toggle('dipilih', ya); b.setAttribute('aria-pressed', String(ya)); });
+        lanjut.disabled = tahap === null || damping === null;
+      },
+    }, label, keterangan && el('small', {}, keterangan)));
+    return el('section', { class: 'segmen' }, tb);
+  };
+  layar(
+    el('section', { class: 'kartu sambut' },
+      maskot(),
+      el('h1', {}, 'Selamat datang'),
+      el('p', {}, 'Pendamping Matematika melatih anak berpikir sendiri: menebak dulu, mencoba, menjelaskan, lalu melihat apakah tebakannya cocok.')),
+    el('section', { class: 'kartu kolom' },
+      el('h2', {}, 'Untuk orang tua'),
+      el('ul', { class: 'daftar' },
+        el('li', {}, 'Bantuan sengaja terkunci sampai anak mencoba. Biarkan anak berpikir dulu.'),
+        el('li', {}, 'Sesi pendek, 10 sampai 15 menit. Anak boleh berhenti kapan saja.'),
+        el('li', {}, 'Semua catatan tersimpan di perangkat ini saja. Tidak ada akun dan tidak ada data yang dikirim.'))),
+    el('h2', {}, 'Pilih tahap'),
+    grup(Object.entries(TAHAP).map(([n, nama]) => [Number(n), n + '. ' + nama, USIA[n] + ' tahun']), v => { tahap = v; }),
+    el('h2', {}, 'Apakah ada orang dewasa yang mendampingi?'),
+    grup([[true, 'Ya, didampingi'], [false, 'Belajar sendiri']], v => { damping = v; }),
+    el('div', { class: 'baris' }, lanjut),
+    el('p', { class: 'ortu tengah' }, 'Keduanya bisa diubah nanti: tahap di beranda, pendampingan lewat profil baru.'),
+  );
+}
+
+// Pengguna baru melihat pengantar; catatan lama (sebelum ada pengantar) langsung ke beranda.
+function mulaiApp() {
+  if (data.kenal || data.riwayat.length) beranda(); else kenalan();
+}
+
+// Minta peramban tidak menghapus penyimpanan saat ruang sempit (didukung Chrome dan Firefox).
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+// Versi statis bisa dipasang ke layar utama dan dibuka tanpa internet.
+if (!ADA_AI && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+mulaiApp();

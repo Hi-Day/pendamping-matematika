@@ -6,8 +6,8 @@ import './soal.js';
 const { Model: M, Bank: { SKILLS, SOAL, HINTS } } = globalThis;
 const skill = id => SKILLS.find(s => s.id === id);
 
-// Bank soal: 282 soal di empat tahap, id unik, kunci jawaban sah, hint lima tingkat.
-assert.deepEqual([1, 2, 3, 4].map(t => SOAL.filter(q => skill(q.skill).tahap === t).length), [120, 88, 50, 24]);
+// Bank soal: 510 soal di empat tahap (282 ditulis tangan, 228 buatan mesin), id unik, kunci jawaban sah, hint lima tingkat.
+assert.deepEqual([1, 2, 3, 4].map(t => SOAL.filter(q => skill(q.skill).tahap === t).length), [228, 208, 50, 24]);
 assert.equal(new Set(SOAL.map(q => q.id)).size, SOAL.length);
 assert.deepEqual([SOAL[0].id, SOAL[147].id, SOAL[148].id], ['hitung-5-1', 'ol-teori-bilangan-4', 'hitung-5-9']); // id tahap 1 tidak boleh bergeser: catatan lama bergantung padanya
 for (const q of SOAL.filter(q => q.mode === 'isi')) assert.match(q.jawab, /^\d+$/, 'kunci bukan bilangan bulat: ' + q.id);
@@ -27,7 +27,23 @@ for (const q of SOAL) {
 }
 assert.ok(potongan > 100, 'soal tahap 4 seharusnya memuat rumus');
 
-// Jawaban ketik.
+// Soal buatan mesin harus sama persis di setiap mesin dan setiap kali dimuat: id-nya dipakai di catatan belajar.
+// Jika sidik ini berubah, bagian "Soal buatan mesin" di soal.js telah berubah dan catatan lama bisa tidak cocok.
+const { createHash } = await import('node:crypto');
+const sidik = createHash('sha256').update(JSON.stringify(SOAL.slice(282).map(q => [q.id, q.q, q.gambar, q.pilihan, q.jawab]))).digest('hex').slice(0, 16);
+assert.equal(sidik, '48e391d664e61d5b', 'soal buatan mesin berubah');
+assert.equal(SOAL[281].id, 'ol-teori-bilangan-6'); // soal tulisan tangan terakhir
+// Setiap pola menampilkan cukup banyak suku: pola tiga gambar minimal enam.
+for (const q of SOAL.filter(q => q.skill === 'pola-abc')) assert.ok(q.gambar.split('  ').length - 1 >= 6, 'pola terlalu pendek: ' + q.id);
+
+// Jawaban ketik: satuan dan awalan diterima, selama hanya ada satu bilangan.
+for (const [masukan, kunci] of [['70°', '70'], ['Rp 8.000', '8000'], ['8000 rupiah', '8000'], ['x = 6', '6'], ['hari ke-8', '8'], ['60 cm', '60']]) {
+  assert.ok(M.cekIsi(masukan, kunci), 'seharusnya diterima: ' + masukan);
+}
+for (const [masukan, kunci] of [['3/4', '3'], ['-5', '5'], ['2 atau 3', '2'], ['tujuh', '7'], ['1/3', '1/4']]) {
+  assert.ok(!M.cekIsi(masukan, kunci), 'seharusnya ditolak: ' + masukan);
+}
+assert.ok(M.cekIsi('1/3', '1/3'));
 assert.ok(M.cekIsi(' 42 ', '42'));
 assert.ok(M.cekIsi('30.000', '30000'));
 assert.ok(M.cekIsi('007', '7'));
@@ -111,5 +127,15 @@ assert.ok(!M.validSoal({ ...baik, skill: 'tidak-ada' }, SKILLS));
 assert.ok(!M.validSoal({ ...baik, pilihan: ['a'] }, SKILLS));
 assert.ok(!M.validSoal({ ...baik, q: 5 }, SKILLS));
 assert.ok(!M.validSoal(null, SKILLS));
+
+// Impor cadangan: berkas rusak ditolak, soal tambahan yang tidak sah dibuang, kolom dinormalkan.
+const cadangan = { riwayat: [{ id: 'hitung-5-1', skill: 'hitung-5', t: 1, benar: true, hint: '2' }], sesi: [{ t: 1, n: 1 }],
+  tambahan: [{ ...baik, id: 'tambahan-1' }, { ...baik, id: 'tambahan-2', jawab: 9 }, null], awal: 7, didampingi: false };
+const pulih = M.bacaCadangan(cadangan, SKILLS);
+assert.deepEqual([pulih.riwayat[0].hint, pulih.tambahan.length, pulih.awal, pulih.didampingi, pulih.kenal], [2, 1, 1, false, true]);
+assert.equal(M.bacaCadangan(null, SKILLS), null);
+assert.equal(M.bacaCadangan({ riwayat: [], sesi: 'x' }, SKILLS), null);
+assert.equal(M.bacaCadangan({ riwayat: [{ id: 1, skill: 'x', t: 1, benar: true }], sesi: [] }, SKILLS), null);
+assert.equal(M.bacaCadangan({ riwayat: [{ id: 'a', skill: 'x', t: 'kemarin', benar: true }], sesi: [] }, SKILLS), null);
 
 console.log('Semua pemeriksaan lolos.');

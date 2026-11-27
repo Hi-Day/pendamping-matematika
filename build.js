@@ -13,7 +13,9 @@ fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(path.join(OUT, 'katex', 'contrib'), { recursive: true });
 fs.mkdirSync(path.join(OUT, 'katex', 'fonts'), { recursive: true });
 
-for (const f of ['app.js', 'model.js', 'soal.js']) fs.copyFileSync(path.join(DIR, f), path.join(OUT, f));
+for (const f of ['app.js', 'model.js', 'soal.js', 'manifest.webmanifest', 'ikon.svg', 'ikon-180.png', 'ikon-192.png', 'ikon-512.png']) {
+  fs.copyFileSync(path.join(DIR, f), path.join(OUT, f));
+}
 
 // Tandai halaman sebagai statis supaya app.js menyembunyikan tombol AI.
 const TANDA = '<html lang="id" data-tema="bermain">';
@@ -29,6 +31,13 @@ for (const f of fs.readdirSync(path.join(KATEX, 'fonts')).filter(f => f.endsWith
   fs.copyFileSync(path.join(KATEX, 'fonts', f), path.join(OUT, 'katex', 'fonts', f));
 }
 fs.writeFileSync(path.join(OUT, '.nojekyll'), ''); // GitHub Pages: sajikan berkas apa adanya
+
+// Service worker: daftar semua berkas untuk dipakai tanpa internet, dan versi baru di setiap build.
+const isi = fs.readdirSync(OUT, { recursive: true }).filter(f => fs.statSync(path.join(OUT, f)).isFile())
+  .map(f => f.split(path.sep).join('/')).filter(f => f !== '.nojekyll' && f !== 'index.html');
+const sw = fs.readFileSync(path.join(DIR, 'sw.js'), 'utf8');
+if (!sw.includes("['__BERKAS__']") || !sw.includes('__VERSI__')) throw new Error('Penanda di sw.js berubah; sesuaikan build.js.');
+fs.writeFileSync(path.join(OUT, 'sw.js'), sw.replace("['__BERKAS__']", JSON.stringify(['./', ...isi])).replace('__VERSI__', new Date().toISOString().replace(/\D/g, '').slice(0, 14)));
 
 const berkas = fs.readdirSync(OUT, { recursive: true }).filter(f => fs.statSync(path.join(OUT, f)).isFile());
 console.log(`dist/ siap: ${berkas.length} berkas.`);

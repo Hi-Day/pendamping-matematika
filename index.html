@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pendamping Matematika</title>
+<meta name="description" content="Latihan matematika dari usia 5 tahun sampai tingkat olimpiade yang melatih anak berpikir sendiri: tebak dulu, coba, jelaskan, refleksi. Gratis, tanpa akun, dan data tersimpan di perangkat sendiri.">
+<meta name="theme-color" content="#2563eb">
+<meta property="og:title" content="Pendamping Matematika">
+<meta property="og:description" content="Latihan matematika yang melatih anak berpikir sendiri, dari usia 5 tahun sampai tingkat olimpiade. Gratis, tanpa akun.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="ikon-512.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="ikon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="ikon-180.png">
 <link rel="stylesheet" href="katex/katex.min.css">
 <style>
   /* Sistem desain: lihat docs/04-requirement-ui-ux.md. Tiga tema dipilih dari tahap soal. */
@@ -51,6 +60,8 @@
   /* Tata letak umum */
   .baris { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; align-items: center; }
   .kolom { display: flex; flex-direction: column; gap: 12px; }
+  .antara { justify-content: space-between; }
+  .daftar { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; font-size: .9rem; }
   .kartu { background: var(--kartu); border: var(--tebal) solid var(--garis-halus); border-radius: var(--r); padding: 18px; }
   .ortu { font-size: .78rem; color: var(--redup); }
   .tengah { text-align: center; }

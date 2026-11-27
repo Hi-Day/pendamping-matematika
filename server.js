@@ -10,12 +10,14 @@ import Anthropic from '@anthropic-ai/sdk';
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 8787;
 // Daftar izin, bukan pembacaan path dari URL: tidak ada celah keluar dari folder app.
-const STATIS = { '/': 'index.html', '/app.js': 'app.js', '/model.js': 'model.js', '/soal.js': 'soal.js' };
+const STATIS = Object.fromEntries(['index.html', 'app.js', 'model.js', 'soal.js', 'manifest.webmanifest', 'ikon.svg', 'ikon-180.png', 'ikon-192.png', 'ikon-512.png'].map(f => ['/' + f, f]));
+STATIS['/'] = 'index.html';
 // Perender rumus (KaTeX) disajikan dari komputer sendiri supaya tablet tidak butuh internet.
 const KATEX = path.join(DIR, 'node_modules', 'katex', 'dist');
 const TIPE = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf',
+  '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png',
 };
 
 async function berkasKatex(jalur) {
