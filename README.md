@@ -81,3 +81,11 @@ Requirement tampilan ada di `../docs/04-requirement-ui-ux.md`. Ringkasnya: tiga 
 - **Data tersimpan di peramban (localStorage, batas sekitar 5 MB).** Menghapus data peramban menghapus catatan; ekspor secara berkala. Untuk pemakaian bertahun-tahun, penyimpanan perlu dipindah sebelum batas itu tercapai.
 - **Ke AI dikirim:** angka latihan per keterampilan (ringkasan), teks soal dan solusi, serta jawaban atau tulisan anak saat tombol AI ditekan. Nama dan identitas anak tidak dikirim, kecuali jika anak menuliskannya sendiri di jawabannya.
 - **Server mendengarkan di seluruh jaringan lokal** supaya tablet bisa terhubung. Jalankan hanya di wifi rumah.
+
+## Lisensi
+
+- **Kode:** MIT, lihat `LICENSE`.
+- **Bank soal** (isi `soal.js`: soal, kunci, solusi, bukti, petunjuk): CC BY 4.0, lihat `LICENSE-SOAL.md`. Boleh dipakai dan diubah dengan mencantumkan sumber.
+- **KaTeX**, yang ikut disajikan untuk merender rumus, memakai lisensi MIT dari pembuatnya.
+
+Sumbangan soal dan perbaikan diterima lewat *issue* atau *pull request*; soal baru perlu disertai solusi yang sudah diperiksa.

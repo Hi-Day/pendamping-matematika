@@ -1,6 +1,7 @@
 {
   "name": "pendamping-matematika",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "start": "node server.js",
