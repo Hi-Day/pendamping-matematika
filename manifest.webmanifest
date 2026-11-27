@@ -1,0 +1,16 @@
+{
+  "name": "Pendamping Matematika",
+  "short_name": "Matematika",
+  "description": "Latihan matematika dari usia 5 tahun sampai tingkat olimpiade, yang melatih anak berpikir sendiri.",
+  "lang": "id",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#eff6ff",
+  "theme_color": "#2563eb",
+  "icons": [
+    { "src": "ikon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "ikon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "ikon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
