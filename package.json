@@ -1,0 +1,14 @@
+{
+  "name": "pendamping-matematika",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test.js",
+    "build": "node build.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "katex": "^0.19.1"
+  }
+}

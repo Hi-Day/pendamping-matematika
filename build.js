@@ -1,0 +1,34 @@
+// Menyusun versi statis ke folder dist/, untuk hosting tanpa server seperti GitHub Pages.
+// Versi statis berisi latihan lengkap; fitur AI tidak ikut karena butuh server.js dan kunci API.
+// Jalankan: npm run build
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const DIR = path.dirname(fileURLToPath(import.meta.url));
+const OUT = path.join(DIR, 'dist');
+const KATEX = path.join(DIR, 'node_modules', 'katex', 'dist');
+
+fs.rmSync(OUT, { recursive: true, force: true });
+fs.mkdirSync(path.join(OUT, 'katex', 'contrib'), { recursive: true });
+fs.mkdirSync(path.join(OUT, 'katex', 'fonts'), { recursive: true });
+
+for (const f of ['app.js', 'model.js', 'soal.js']) fs.copyFileSync(path.join(DIR, f), path.join(OUT, f));
+
+// Tandai halaman sebagai statis supaya app.js menyembunyikan tombol AI.
+const TANDA = '<html lang="id" data-tema="bermain">';
+const html = fs.readFileSync(path.join(DIR, 'index.html'), 'utf8');
+if (!html.includes(TANDA)) throw new Error('Penanda <html> di index.html berubah; sesuaikan build.js.');
+fs.writeFileSync(path.join(OUT, 'index.html'), html.replace(TANDA, '<html lang="id" data-tema="bermain" data-statis>'));
+
+for (const f of ['katex.min.css', 'katex.min.js', path.join('contrib', 'auto-render.min.js')]) {
+  fs.copyFileSync(path.join(KATEX, f), path.join(OUT, 'katex', f));
+}
+// Hanya huruf woff2: semua peramban modern memakainya lebih dulu, jadi format lain tidak pernah diminta.
+for (const f of fs.readdirSync(path.join(KATEX, 'fonts')).filter(f => f.endsWith('.woff2'))) {
+  fs.copyFileSync(path.join(KATEX, 'fonts', f), path.join(OUT, 'katex', 'fonts', f));
+}
+fs.writeFileSync(path.join(OUT, '.nojekyll'), ''); // GitHub Pages: sajikan berkas apa adanya
+
+const berkas = fs.readdirSync(OUT, { recursive: true }).filter(f => fs.statSync(path.join(OUT, f)).isFile());
+console.log(`dist/ siap: ${berkas.length} berkas.`);
