@@ -19,13 +19,45 @@ $env:ANTHROPIC_API_KEY = "..."   # PowerShell, lalu npm start
 
 Tanpa kunci, latihan tetap berjalan penuh; hanya tombol AI yang menampilkan pesan belum siap.
 
+## Mode riset (telemetri)
+
+Versi berserver (`npm start`) mencatat data penelitian. Versi statis (GitHub Pages) **tidak** mencatat apa pun, karena tidak punya server: untuk riset, bagikan alamat server, bukan alamat GitHub Pages.
+
+- **Persetujuan.** Setiap profil melihat layar "Ikut penelitian?" sebelum apa pun dicatat. Yang menolak tetap bisa memakai semua fitur. Isi `KONTAK_RISET` di `app.js` dengan nama dan kontak peneliti, dan sesuaikan kalimat persetujuan dengan izin etik Anda. Jika kalimatnya berubah, naikkan `VERSI_SETUJU`.
+- **Penyimpanan.** Satu berkas per peserta di `data-riset/<kode>.jsonl` (ganti lokasinya dengan `DIR_RISET`), satu peristiwa per baris. Peserta dikenali lewat kode acak per profil; nama, nama profil, dan alamat IP tidak disimpan. Folder ini tidak ikut ke git.
+- **Penarikan diri.** Tombol di tab Data menghapus berkas peserta dari server.
+- **Unduhan.** Atur `KUNCI_RISET` (rahasia panjang), lalu buka `/api/riset/unduh?kunci=...` untuk mengunduh semua log sebagai satu JSONL. Tanpa `KUNCI_RISET`, alamat itu mati.
+
+Setiap baris memuat `pid` (peserta), `sid` (satu pemuatan halaman), `seq` (urutan dalam `sid`), `t` (jam perangkat, ms), `ts` (jam server), dan `jenis`. Baris bisa terkirim dua kali bila jaringan putus: buang duplikat berdasarkan `pid`, `sid`, `seq`.
+
+| `jenis` | Kapan | Isi utama |
+| --- | --- | --- |
+| `setuju`, `buka`, `kenalan` | Persetujuan, app dibuka, pengantar selesai | versi persetujuan, usia (opsional), versi app, peramban, ukuran layar, tahap, didampingi |
+| `layar`, `tahap`, `terlihat`, `galat` | Pindah layar, ganti tahap, tab disembunyikan atau kembali, galat skrip | nama layar, keterampilan dikuasai |
+| `sesi_mulai`, `sesi_selesai`, `sesi_tutup` | Awal dan akhir sesi | tes atau latihan, jumlah soal, berhenti dini, menit, siapa yang mengajak |
+| `soal_tampil`, `bacakan` | Soal muncul, tombol suara | id soal, keterampilan, mode |
+| `tebak`, `strategi`, `rencana` | Langkah 1 | perkiraan, strategi, teks rencana |
+| `jawab`, `buntu`, `hint`, `menyerah`, `bukti_selesai` | Langkah 2, setiap percobaan | masukan, benar atau salah, percobaan ke berapa, tingkat petunjuk, draf |
+| `ai`, `ai_gagal` | Setiap panggilan AI | usaha anak, jawaban AI, model, token, lama tunggu |
+| `catat`, `refleksi` | Langkah 3 dan 4 | catatan lengkap soal (`rekam`), perkiraan cocok, jenis kesalahan, catatan jurnal |
+| `sim_mulai`, `sim_kumpul`, `sim_hasil` | Simulasi lomba | prediksi, waktu, jawaban, nilai sendiri, analisis |
+| `usul`, `soal_tambah`, `ekspor`, `impor`, `hapus_lokal` | Layar orang tua / pelatih | soal yang disetujui atau ditolak, jumlah catatan |
+
+Peristiwa per soal membawa `ms`: waktu sejak soal tampil. Cocokkan dengan `terlihat` untuk membuang jeda saat tab ditinggal. Profil yang mengimpor cadangan ditandai `impor`: riwayat impornya tidak punya log rinci.
+
+### Membuka untuk umum
+
+- Pasang di hosting dengan HTTPS dan **cakram tetap**; di hosting yang cakramnya terhapus tiap *deploy*, arahkan `DIR_RISET` ke volume tetap atau data akan hilang.
+- Pemakaian AI dibatasi per jam: `BATAS_AI_IP` (bawaan 120 per alamat IP) dan `BATAS_AI_JAM` (bawaan 600 total). Batas total inilah yang membatasi tagihan API. Di balik proxy hosting, atur `PERCAYA_PROXY=1` supaya alamat IP pengguna terbaca.
+- Tiap peserta dibatasi 20 MB log, dan server menolak peserta baru setelah 20.000 berkas.
+
 ## Versi statis (GitHub Pages)
 
 ```
 npm run build
 ```
 
-Perintah ini menyusun folder `dist/` yang bisa ditaruh di hosting statis mana pun. Versi statis berisi latihan lengkap keempat tahap, jurnal, simulasi lomba, dan rumus. Fitur AI tidak ikut, karena butuh `server.js` dan kunci API; tombolnya disembunyikan otomatis. Semua catatan belajar tetap tersimpan di peramban perangkat masing-masing, tidak dikirim ke mana pun.
+Perintah ini menyusun folder `dist/` yang bisa ditaruh di hosting statis mana pun. Versi statis berisi latihan lengkap keempat tahap, jurnal, simulasi lomba, dan rumus. Fitur AI tidak ikut, karena butuh `server.js` dan kunci API; tombolnya disembunyikan otomatis. Semua catatan belajar tetap tersimpan di peramban perangkat masing-masing, tidak dikirim ke mana pun; karena itu versi statis juga tidak menghasilkan data riset.
 
 Untuk memperbarui situs: jalankan `npm run build`, lalu dorong isi `dist/` ke cabang `gh-pages`.
 
@@ -80,7 +112,7 @@ Requirement tampilan ada di `../docs/04-requirement-ui-ux.md`. Ringkasnya: tiga 
 - **Petunjuk berlaku per jenis keterampilan, bukan per soal.**
 - **Data tersimpan di peramban (localStorage, batas sekitar 5 MB).** Menghapus data peramban menghapus catatan; ekspor secara berkala. Untuk pemakaian bertahun-tahun, penyimpanan perlu dipindah sebelum batas itu tercapai.
 - **Ke AI dikirim:** angka latihan per keterampilan (ringkasan), teks soal dan solusi, serta jawaban atau tulisan anak saat tombol AI ditekan. Nama dan identitas anak tidak dikirim, kecuali jika anak menuliskannya sendiri di jawabannya.
-- **Server mendengarkan di seluruh jaringan lokal** supaya tablet bisa terhubung. Jalankan hanya di wifi rumah.
+- **Server mendengarkan di semua antarmuka jaringan.** Siapa pun yang bisa menjangkaunya bisa memakai fitur AI sampai batas per jam; lihat "Membuka untuk umum".
 
 ## Lisensi
 

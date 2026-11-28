@@ -138,4 +138,32 @@ assert.equal(M.bacaCadangan({ riwayat: [], sesi: 'x' }, SKILLS), null);
 assert.equal(M.bacaCadangan({ riwayat: [{ id: 1, skill: 'x', t: 1, benar: true }], sesi: [] }, SKILLS), null);
 assert.equal(M.bacaCadangan({ riwayat: [{ id: 'a', skill: 'x', t: 'kemarin', benar: true }], sesi: [] }, SKILLS), null);
 
+// Server riset: log tersimpan per peserta, masukan rusak ditolak, unduhan butuh kunci, penarikan diri menghapus berkas.
+const { spawn } = await import('node:child_process');
+const fs = await import('node:fs');
+const tmp = fs.mkdtempSync((await import('node:os')).tmpdir() + '/riset-');
+const srv = spawn(process.execPath, ['server.js'], {
+  cwd: new URL('.', import.meta.url), env: { ...process.env, PORT: '18787', DIR_RISET: tmp, KUNCI_RISET: 'kunci-uji-0123456789' },
+});
+try {
+  await new Promise((ok, gagal) => { srv.stdout.once('data', ok); srv.once('exit', () => gagal(new Error('server tidak menyala'))); });
+  const asal = 'http://127.0.0.1:18787', pid = 'ab'.repeat(16);
+  const pos = (jalur, isi) => fetch(asal + jalur, { method: 'POST', body: JSON.stringify(isi) }).then(r => r.status);
+  assert.equal(await pos('/api/log', { pid, ev: [{ jenis: 'tebak', seq: 0, pid: 'palsu' }, { jenis: 'jawab', seq: 1 }] }), 200);
+  const baris = fs.readFileSync(tmp + '/' + pid + '.jsonl', 'utf8').trim().split('\n').map(b => JSON.parse(b));
+  assert.deepEqual(baris.map(b => [b.jenis, b.pid, Number.isFinite(b.ts)]), [['tebak', pid, true], ['jawab', pid, true]]);
+  for (const buruk of [{ pid: '../../x', ev: [{}] }, { pid, ev: [] }, { pid, ev: ['teks'] }, { pid, ev: 'x' }, { ev: [{}] }, null]) {
+    assert.equal(await pos('/api/log', buruk), 400, 'seharusnya ditolak: ' + JSON.stringify(buruk));
+  }
+  assert.equal((await fetch(asal + '/api/riset/unduh?kunci=salah')).status, 404);
+  const unduh = await fetch(asal + '/api/riset/unduh?kunci=kunci-uji-0123456789');
+  assert.equal((await unduh.text()).trim().split('\n').length, 2);
+  assert.equal(await pos('/api/tarik', { pid: '../' + pid }), 400);
+  assert.equal(await pos('/api/tarik', { pid }), 200);
+  assert.deepEqual(fs.readdirSync(tmp), []);
+} finally {
+  srv.kill();
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+
 console.log('Semua pemeriksaan lolos.');

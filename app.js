@@ -29,6 +29,65 @@ let data = muat();
 let sesi = null;
 let jam = null;
 
+// ---------- Telemetri riset ----------
+// Hanya aktif di versi berserver dan hanya setelah persetujuan (layar persetujuan()). Peserta dikenali lewat kode acak per profil.
+// Peristiwa diantrekan di localStorage lalu dikirim berkelompok ke /api/log, jadi tidak hilang saat luring atau halaman ditutup.
+const VERSI_APP = '2026-11-28', VERSI_SETUJU = 1;
+const KONTAK_RISET = ''; // isi dengan nama peneliti dan kontaknya; tampil di layar persetujuan
+const KUNCI_ANTRE = 'pendamping-antre';
+const hex = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2, '0')).join('');
+const SID = hex(8); // satu kode per pemuatan halaman
+const muatRiset = () => baca(K('riset')) || {}; // { pid, setuju, t, versi, hapusTunda }
+let riset = muatRiset();
+// shortcut: dua tab terbuka bersamaan saling menimpa salinan antrean di localStorage (yang di memori tetap terkirim); pindah ke IndexedDB jika itu jadi masalah
+let antre = baca(KUNCI_ANTRE);
+if (!Array.isArray(antre)) antre = [];
+let urut = 0, kirimJalan = false, kirimNanti = null;
+
+function log(jenis, isi) {
+  if (!ADA_AI || !riset.setuju) return;
+  // teks panjang dipotong supaya satu peristiwa selalu muat dalam satu kiriman
+  antre.push(JSON.parse(JSON.stringify({ ...isi, v: 1, pid: riset.pid, sid: SID, seq: urut++, t: Date.now(), jenis },
+    (_, v) => (typeof v === 'string' && v.length > 20000 ? v.slice(0, 20000) : v))));
+  if (antre.length > 3000) antre.shift(); // luring sangat lama: buang yang tertua daripada memenuhi penyimpanan
+  tulis(KUNCI_ANTRE, antre);
+  clearTimeout(kirimNanti);
+  kirimNanti = setTimeout(kirimLog, 4000);
+}
+
+async function kirimLog(akhir) {
+  if (kirimJalan || !antre.length) return;
+  kirimJalan = true;
+  const pid = antre[0].pid; // satu peserta per kiriman
+  let n = 0, ukuran = 0, lanjut = false;
+  while (n < antre.length && n < 200 && antre[n].pid === pid) {
+    ukuran += JSON.stringify(antre[n]).length;
+    if (n && ukuran > 60000) break;
+    n++;
+  }
+  try {
+    const res = await fetch('/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pid, ev: antre.slice(0, n) }), keepalive: akhir === true });
+    // 4xx selain 429 tidak akan pernah diterima: buang supaya antrean tidak macet. Galat lain dicoba lagi nanti.
+    lanjut = res.ok || (res.status >= 400 && res.status < 500 && res.status !== 429);
+    if (lanjut) { antre.splice(0, n); tulis(KUNCI_ANTRE, antre); }
+  } catch { /* luring: coba lagi pada peristiwa berikutnya */ }
+  kirimJalan = false;
+  if (lanjut) kirimLog(akhir);
+}
+
+// Penarikan diri: minta server menghapus berkas peserta. Jika luring, dicoba lagi saat app dibuka.
+async function hapusRiset() {
+  try {
+    const res = await fetch('/api/tarik', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pid: riset.pid }) });
+    if (res.ok) { delete riset.hapusTunda; tulis(K('riset'), riset); }
+  } catch { /* luring */ }
+}
+
+document.addEventListener('visibilitychange', () => { log('terlihat', { ya: !document.hidden }); if (document.hidden) kirimLog(true); });
+addEventListener('pagehide', () => kirimLog(true));
+addEventListener('error', e => log('galat', { pesan: e.message, sumber: (e.filename || '').split('/').pop() + ':' + e.lineno }));
+addEventListener('unhandledrejection', e => log('galat', { pesan: String(e.reason && e.reason.message || e.reason) }));
+
 // shortcut: localStorage (batas sekitar 5 MB) cukup untuk beberapa tahun catatan; pindah ke IndexedDB atau berkas saat ekspor mendekati 3 MB
 function muat() {
   try { return { ...kosong(), ...JSON.parse(localStorage.getItem(K('v1'))) }; } catch { return kosong(); }
@@ -127,11 +186,18 @@ function ucap(teks) {
   speechSynthesis.speak(u);
 }
 
-async function api(jalur, isi) {
-  const res = await fetch(jalur, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(isi) });
-  const j = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(j.galat || 'Layanan AI tidak tersedia.');
-  return j;
+async function api(jalur, isi, konteks) {
+  const mulai = Date.now();
+  try {
+    const res = await fetch(jalur, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(isi) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(j.galat || 'Layanan AI tidak tersedia.');
+    log('ai', { ...konteks, jalur, tunggu: Date.now() - mulai, usaha: isi.usaha ?? isi.bukti, balas: j.teks ?? j.soal, meta: j.meta });
+    return j;
+  } catch (e) {
+    log('ai_gagal', { ...konteks, jalur, tunggu: Date.now() - mulai, galat: e.message });
+    throw e;
+  }
 }
 
 const bintang = (jumlah, nyala) =>
@@ -155,6 +221,7 @@ function beranda() {
   const simSiap = simJalan || M.pilihSimulasi(bank(), data.riwayat, daftar).length === 3;
   // peta: keterampilan tahap berjalan, ditambah keterampilan tahap sebelumnya yang masih dilatih
   const peta = ring.filter(x => x.tahap === t || (x.terbuka && !x.kuasai));
+  log('layar', { nama: 'beranda', tahap: t, kuasai: ring.filter(x => x.kuasai).map(x => x.id) });
 
   layar(
     el('header', { class: 'kepala' },
@@ -195,7 +262,7 @@ function beranda() {
       const aktif = data.awal === Number(n);
       return el('button', {
         type: 'button', class: aktif ? 'kecil dipilih' : 'kecil', 'aria-pressed': String(aktif),
-        onclick: () => { data.awal = Number(n); simpan(); beranda(); },
+        onclick: () => { log('tahap', { dari: data.awal, ke: Number(n) }); data.awal = Number(n); simpan(); beranda(); },
       }, n + '. ' + nama, el('small', {}, USIA[n] + ' tahun'));
     })),
   );
@@ -203,6 +270,7 @@ function beranda() {
 
 function mulai(tes) {
   sesi = { t: Date.now(), n: 0, tes, per: PER_SESI[tahapKini()] };
+  log('sesi_mulai', { tes, per: sesi.per, tahap: tahapKini() });
   soalBerikut();
 }
 
@@ -221,6 +289,9 @@ function tampil(q) {
   const r = { id: q.id, skill: q.skill, t: Date.now(), tebak: null, benar: null, hint: 0, ai: 0, jelas: null, tes: sesi.tes };
   let tingkat = 0, salah = 0, usaha = '';
   tema(skill.tahap);
+  // Log riset per soal: ms = waktu sejak soal tampil.
+  const ev = (jenis, isi) => log(jenis, { id: q.id, skill: q.skill, ms: Date.now() - r.t, ...isi });
+  ev('soal_tampil', { mode, tahap: skill.tahap, n: sesi.n, tes: sesi.tes });
 
   // Penunjuk empat langkah
   const butir = LANGKAH.map((nama, i) => el('li', {}, el('b', {}, String(i + 1)), el('span', {}, nama)));
@@ -272,7 +343,7 @@ function tampil(q) {
     el('div', { class: mode === 'bukti' ? 'lembar bukti' : 'lembar' },
       el('section', { class: 'kartu kartu-soal' },
         el('p', { class: q.q.length > 60 ? 'soal panjang' : 'soal' }, q.q + ' ',
-          el('button', { class: 'kecil', type: 'button', 'aria-label': 'Bacakan soal', onclick: () => ucap(q.q) }, ikon('suara'))),
+          el('button', { class: 'kecil', type: 'button', 'aria-label': 'Bacakan soal', onclick: () => { ev('bacakan'); ucap(q.q); } }, ikon('suara'))),
         q.gambar ? el('div', { class: 'gambar' }, q.gambar) : null),
       alat,
       el('section', { class: 'tutor' }, maskot(), bawah)),
@@ -280,7 +351,7 @@ function tampil(q) {
 
   // Langkah 1: tebak dulu.
   keLangkah(1);
-  const setelahTebak = v => { r.tebak = v; if (kecil) mulaiKerja(); else pilihStrategi(); };
+  const setelahTebak = v => { r.tebak = v; ev('tebak', { nilai: v }); if (kecil) mulaiKerja(); else pilihStrategi(); };
   isiBawah(
     el('p', {}, kecil ? 'Menurutmu soal ini gampang atau susah?' : 'Sebelum mulai: seberapa yakin kamu bisa menyelesaikannya sendiri?'),
     el('div', { class: 'baris' },
@@ -297,11 +368,12 @@ function tampil(q) {
         el('div', { class: 'baris' }, tombol('Mulai mengerjakan', () => {
           if (!rencana.value.trim()) return rencana.focus();
           r.rencana = rencana.value.trim();
+          ev('rencana', { teks: r.rencana });
           mulaiKerja();
         })));
     }
     isiBawah(el('p', {}, 'Cara apa yang akan kamu coba lebih dulu?'),
-      el('div', { class: 'baris' }, STRATEGI.map(s => tombol(s, () => { r.strategi = s; mulaiKerja(); }, 'kecil'))));
+      el('div', { class: 'baris' }, STRATEGI.map(s => tombol(s, () => { r.strategi = s; ev('strategi', { nilai: s }); mulaiKerja(); }, 'kecil'))));
   }
 
   function mulaiKerja() {
@@ -313,6 +385,8 @@ function tampil(q) {
   // Langkah 2: coba sendiri. Hanya percobaan pertama yang dihitung sebagai "benar sendiri".
   function jawabPilih(i, pilihan) {
     if (r.benar === null) r.benar = i === q.jawab;
+    r.coba = (r.coba || 0) + 1;
+    ev('jawab', { masukan: q.pilihan[i], benar: i === q.jawab, coba: r.coba });
     if (i === q.jawab) {
       pilihan[i].classList.add('benar');
       pilihan[i].append(ikon('centang'));
@@ -330,6 +404,8 @@ function tampil(q) {
     if (masukan.disabled || !masukan.value.trim()) return;
     const tepat = M.cekIsi(masukan.value, q.jawab);
     if (r.benar === null) r.benar = tepat;
+    r.coba = (r.coba || 0) + 1;
+    ev('jawab', { masukan: masukan.value, benar: tepat, coba: r.coba });
     if (tepat) { kunciAlat(); return sesi.tes ? catat() : jelaskan(); }
     salah++;
     usaha = masukan.value.trim();
@@ -339,6 +415,7 @@ function tampil(q) {
   }
 
   function buntu(tulisan) {
+    ev('buntu', { draf: tulisan.value });
     if (tulisan.value.trim().length < MIN_DRAF) {
       return pesanBawah('Tulis dulu apa yang sudah kamu coba, beberapa kalimat saja. Setelah itu bantuan terbuka.');
     }
@@ -352,7 +429,7 @@ function tampil(q) {
       baruSalah && lencana('coba', 'Coba lagi'),
       el('p', {}, pesan),
       el('div', { class: 'baris' },
-        tingkat < hints.length && tombol('Minta petunjuk', () => { r.hint++; bantuan(hints[tingkat++]); }, kecil ? '' : 'kecil', 'lampu'),
+        tingkat < hints.length && tombol('Minta petunjuk', () => { r.hint++; ev('hint', { tingkat: tingkat + 1 }); bantuan(hints[tingkat++]); }, kecil ? '' : 'kecil', 'lampu'),
         !kecil && ADA_AI && tombol('Pertanyaan pancingan (AI)', tanyaAI, 'kecil'),
         mode === 'isi' && salah >= 3 && tombol('Lihat solusi', menyerah, 'kecil')));
     if (kecil) ucap(pesan);
@@ -361,7 +438,7 @@ function tampil(q) {
   async function tanyaAI() {
     isiBawah(el('p', {}, 'AI sedang menyiapkan satu pertanyaan…'));
     try {
-      const { teks } = await api('/api/pancing', { tahap: TAHAP[skill.tahap], soal: q.q, solusi: q.solusi || 'Jawaban: ' + kunci, usaha });
+      const { teks } = await api('/api/pancing', { tahap: TAHAP[skill.tahap], soal: q.q, solusi: q.solusi || 'Jawaban: ' + kunci, usaha }, { id: q.id, skill: q.skill });
       r.hint++; r.ai++;
       bantuan(teks);
     } catch (e) { bantuan(e.message); }
@@ -369,6 +446,7 @@ function tampil(q) {
 
   function menyerah() {
     r.menyerah = true;
+    ev('menyerah');
     kunciAlat();
     catat();
   }
@@ -376,6 +454,7 @@ function tampil(q) {
   function selesaiBukti(tulisan) {
     if (tulisan.value.trim().length < MIN_DRAF) return pesanBawah('Buktimu masih terlalu pendek. Tulis langkah-langkahmu dulu.');
     r.karya = tulisan.value.trim();
+    ev('bukti_selesai', { panjang: r.karya.length });
     kunciAlat();
     keLangkah(3);
     const keluaran = el('p', { class: 'keluaran' });
@@ -385,7 +464,7 @@ function tampil(q) {
       el('div', { class: 'solusi' }, q.solusi),
       !sesi.tes && ADA_AI && el('div', { class: 'baris' }, tombol('Minta AI membandingkan (bukan penilaian akhir)', async () => {
         keluaran.textContent = 'AI sedang membaca buktimu…';
-        try { keluaran.textContent = (await api('/api/periksa', { soal: q.q, solusi: q.solusi, bukti: r.karya })).teks; rumus(keluaran); r.ai++; }
+        try { keluaran.textContent = (await api('/api/periksa', { soal: q.q, solusi: q.solusi, bukti: r.karya }, { id: q.id, skill: q.skill })).teks; rumus(keluaran); r.ai++; }
         catch (e) { keluaran.textContent = e.message; }
       }, 'kecil senyap')),
       keluaran,
@@ -427,6 +506,8 @@ function tampil(q) {
   // Langkah 4: refleksi. Tebakan dibandingkan dengan hasil; kesalahan masuk jurnal.
   function catat() {
     if (r.benar === null) r.benar = false;
+    r.ms = Date.now() - r.t; // lama mengerjakan, dari soal tampil sampai tercatat
+    ev('catat', { rekam: r });
     data.riwayat.push(r);
     simpan();
     buang(K('draf'));
@@ -468,6 +549,7 @@ function tampil(q) {
         type: 'button', class: 'utama',
         onclick: () => {
           if (jurnal) { r.catatan = catatan.value.trim() || undefined; simpan(); }
+          ev('refleksi', { cocok, salahJenis: r.salahJenis, catatan: r.catatan });
           soalBerikut();
         },
       }, 'Lanjut', ikon('panah'))),
@@ -480,6 +562,7 @@ function tampil(q) {
 
 function selesai() {
   if ('speechSynthesis' in window) speechSynthesis.cancel();
+  if (sesi) log('sesi_selesai', { n: sesi.n, per: sesi.per, tes: sesi.tes, dini: sesi.n < sesi.per, menit: Math.round((Date.now() - sesi.t) / 6000) / 10 });
   if (!sesi || !sesi.n) return beranda();
   const kecil = tahapKini() === 1;
   tema(tahapKini());
@@ -488,6 +571,7 @@ function selesai() {
   const menebak = hasil.filter(r => r.tebak);
   const tutup = ajak => {
     data.sesi.push({ t: sesi.t, n: sesi.n, tes: sesi.tes, ajak });
+    log('sesi_tutup', { ajak });
     simpan();
     beranda();
   };
@@ -531,17 +615,21 @@ function simulasi() {
       el('section', { class: 'bawah' },
         el('p', {}, 'Sebelum melihat soal: menurutmu berapa soal yang bisa kamu selesaikan dengan lengkap?'),
         el('div', { class: 'baris' }, [0, 1, 2, 3].map(n => tombol(String(n), () => {
-          sim.prediksi = n; sim.mulai = Date.now(); simpanSim(); simulasi();
+          sim.prediksi = n; sim.mulai = Date.now(); simpanSim(); log('sim_mulai', { ids: sim.ids, prediksi: n }); simulasi();
         })))),
     );
   }
 
   if (!sim.kumpul) {
     const sisa = el('strong', { 'aria-label': 'Sisa waktu' });
-    const kumpul = () => { sim.kumpul = true; sim.selesai = Date.now(); simpanSim(); simulasi(); };
+    const kumpul = habis => {
+      sim.kumpul = true; sim.selesai = Date.now(); simpanSim();
+      log('sim_kumpul', { habis: habis === true, menit: Math.round((sim.selesai - sim.mulai) / 60000), panjang: sim.jawaban.map(j => j.length) });
+      simulasi();
+    };
     const detak = () => {
       const ms = sim.mulai + WAKTU_SIM - Date.now();
-      if (ms <= 0) return kumpul();
+      if (ms <= 0) return kumpul(true);
       const d = Math.floor(ms / 1000);
       sisa.textContent = 'Sisa waktu ' + Math.floor(d / 3600) + ':' + String(Math.floor(d / 60) % 60).padStart(2, '0') + ':' + String(d % 60).padStart(2, '0');
     };
@@ -584,6 +672,7 @@ function simulasi() {
         t: sim.mulai, n: 3, tes: true, sim: true, prediksi: sim.prediksi, lengkap, nilai,
         menit: Math.round((sim.selesai - sim.mulai) / 60000), analisis: jawab.map(j => j.value.trim()),
       });
+      log('sim_hasil', { ids: sim.ids, prediksi: sim.prediksi, lengkap, nilai, jawaban: sim.jawaban, analisis: jawab.map(j => j.value.trim()) });
       simpan();
       buang(K('sim'));
       layar(
@@ -604,6 +693,7 @@ const TAB = { ringkasan: 'Ringkasan', jurnal: 'Jurnal', bank: 'Bank soal', data:
 
 function orangTua(tab = 'ringkasan') {
   tema(4);
+  log('layar', { nama: 'ortu-' + tab });
   const daftar = skills();
   const ring = M.ringkas(data.riwayat, daftar);
   const seminggu = data.sesi.filter(s => s.t > Date.now() - 7 * 864e5);
@@ -707,8 +797,8 @@ function orangTua(tab = 'ringkasan') {
             el('p', {}, u.q + ' ' + (u.gambar || '')),
             el('p', {}, mode === 'isi' ? 'Kunci: ' + u.jawab + (u.solusi ? ' · ' + u.solusi : '') : u.pilihan.map((p, k) => (k === u.jawab ? '✔ ' : '') + p).join('   |   ')),
             el('div', { class: 'baris' },
-              tombol('Setujui', () => { data.tambahan.push({ ...u, id: 'tambahan-' + Date.now() + '-' + i }); simpan(); kartu.remove(); }, 'kecil', 'centang'),
-              tombol('Tolak', () => kartu.remove(), 'kecil senyap')));
+              tombol('Setujui', () => { data.tambahan.push({ ...u, id: 'tambahan-' + Date.now() + '-' + i }); simpan(); log('usul', { setuju: true, soal: u }); kartu.remove(); }, 'kecil', 'centang'),
+              tombol('Tolak', () => { log('usul', { setuju: false, soal: u }); kartu.remove(); }, 'kecil senyap')));
           return kartu;
         }));
         rumus(wadahUsul);
@@ -725,6 +815,7 @@ function orangTua(tab = 'ringkasan') {
       if (!M.validSoal(u, SKILLS)) { pesanBukti.textContent = 'Isi teks soal dan solusinya dulu.'; return; }
       data.tambahan.push({ ...u, id: 'tambahan-' + Date.now() });
       simpan();
+      log('soal_tambah', { soal: u });
       soalBaru.value = solusiBaru.value = '';
       [soalBaru, solusiBaru].forEach(t => t.dispatchEvent(new Event('input'))); // kosongkan pratinjau
       pesanBukti.textContent = 'Soal ditambahkan. Jumlah soal tambahan: ' + data.tambahan.length + '.';
@@ -750,12 +841,14 @@ function orangTua(tab = 'ringkasan') {
     function ekspor() {
       data.cadangan = Date.now();
       simpan();
+      log('ekspor', { riwayat: data.riwayat.length });
       const url = URL.createObjectURL(new Blob([JSON.stringify({ versi: 2, diekspor: new Date().toISOString(), ...data }, null, 2)], { type: 'application/json' }));
       el('a', { href: url, download: 'pendamping-matematika-' + new Date().toISOString().slice(0, 10) + '.json' }).click();
       URL.revokeObjectURL(url);
     }
     function hapus() {
       if (!confirm('Hapus semua catatan belajar dan soal tambahan profil "' + profilAktif().nama + '"? Ekspor dulu jika masih diperlukan.')) return;
+      log('hapus_lokal', { riwayat: data.riwayat.length });
       data = { ...kosong(), kenal: true, awal: data.awal, didampingi: data.didampingi };
       simpan();
       buang(K('draf'));
@@ -776,10 +869,29 @@ function orangTua(tab = 'ringkasan') {
           ' sesi. Catatan yang sekarang (' + data.riwayat.length + ' catatan soal) akan tertimpa.')) return;
         data = { ...kosong(), ...baru, cadangan: Date.now() };
         simpan();
+        log('impor', { riwayat: baru.riwayat.length, sesi: baru.sesi.length }); // catatan impor tidak punya log rinci: tandai untuk analisis
         orangTua('data');
       },
     });
+    async function berhenti() {
+      if (!confirm('Berhenti ikut penelitian? Data yang sudah terkirim dari profil "' + profilAktif().nama + '" akan dihapus dari server. Catatan belajar di perangkat ini tetap ada.')) return;
+      antre = antre.filter(e => e.pid !== riset.pid);
+      tulis(KUNCI_ANTRE, antre);
+      riset = { ...riset, setuju: false, hapusTunda: true, t: Date.now() };
+      tulis(K('riset'), riset);
+      await hapusRiset();
+      orangTua('data');
+    }
     return [
+      ADA_AI && el('section', { class: 'kartu kolom' },
+        el('h2', {}, 'Penelitian'),
+        el('p', { class: 'ortu' }, riset.setuju
+          ? 'Profil ini ikut penelitian: catatan latihan dikirim tanpa nama ke server penelitian. Kode peserta: ' + riset.pid.slice(0, 8) + '.'
+          : 'Profil ini tidak ikut penelitian. Tidak ada catatan latihan yang dikirim.' +
+            (riset.hapusTunda ? ' Data yang dulu terkirim belum bisa dihapus karena server tidak terjangkau; akan dicoba lagi saat app dibuka.' : '')),
+        el('div', { class: 'baris' }, riset.setuju
+          ? tombol('Berhenti dan hapus data terkirim', berhenti, 'kecil bahaya')
+          : tombol('Baca penjelasan dan ikut', persetujuan, 'kecil'))),
       el('section', { class: 'kartu kolom' },
         el('h2', {}, 'Cadangan'),
         el('p', { class: 'ortu' }, 'Catatan belajar tersimpan di peramban perangkat ini: ' + data.riwayat.length + ' catatan soal dan ' + data.sesi.length + ' sesi. Ekspor secara berkala supaya tidak hilang.'),
@@ -805,7 +917,10 @@ function orangTua(tab = 'ringkasan') {
         'Lihat tab Ringkasan seminggu sekali. Kemajuan yang sebenarnya ada di tes tanpa bantuan, bukan di skor latihan.',
         'Untuk soal bukti, nilai yang tercatat adalah nilai anak sendiri. Tulisan buktinya tersimpan di tab Jurnal supaya bisa Anda periksa.'),
       bagian('Data dan privasi',
-        'Tidak ada akun dan tidak ada data yang dikirim ke mana pun. Semua catatan tersimpan di peramban perangkat ini.',
+        riset.setuju
+          ? 'Tidak ada akun. Catatan tersimpan di peramban perangkat ini, dan karena Anda setuju ikut penelitian, salinannya dikirim tanpa nama ke server penelitian. Anda bisa berhenti dan menghapusnya di tab Data.'
+          : 'Tidak ada akun dan tidak ada catatan belajar yang dikirim ke mana pun. Semua catatan tersimpan di peramban perangkat ini.',
+        ADA_AI && 'Saat tombol AI ditekan, soal dan jawaban atau tulisan anak dikirim ke layanan AI untuk dijawab. Nama profil tidak ikut dikirim.',
         'Karena itu catatan bisa hilang jika data peramban dihapus, dan tidak otomatis muncul di perangkat lain. Ekspor berkas cadangan secara berkala dari tab Data, lalu impor di perangkat lain bila perlu.',
         'Di iPad dan iPhone, pasang app ke layar utama (tombol Bagikan, lalu "Tambah ke Layar Utama") supaya catatan tidak dihapus otomatis oleh peramban setelah lama tidak dibuka.'),
       bagian('Batas app ini',
@@ -822,7 +937,7 @@ function layarProfil() {
   const nama = el('input', { type: 'text', maxlength: '20', 'aria-label': 'Nama profil baru', placeholder: 'Nama profil baru' });
   const pesan = el('p', { class: 'keluaran', 'aria-live': 'polite' });
   const simpanProfil = () => tulis(KUNCI_PROFIL, profil);
-  const pakai = id => { profil.aktif = id; simpanProfil(); data = muat(); mulaiApp(); };
+  const pakai = id => { profil.aktif = id; simpanProfil(); data = muat(); riset = muatRiset(); mulaiApp(); };
   function tambah() {
     const n = nama.value.trim();
     if (!n) { pesan.textContent = 'Isi nama profil dulu.'; return; }
@@ -840,7 +955,7 @@ function layarProfil() {
   }
   function hapus(p) {
     if (!confirm('Hapus profil "' + p.nama + '" beserta semua catatannya dari perangkat ini? Tidak bisa dibatalkan.')) return;
-    ['v1', 'draf', 'sim'].forEach(j => buang('pendamping-' + j + akhiran(p.id)));
+    ['v1', 'draf', 'sim', 'riset'].forEach(j => buang('pendamping-' + j + akhiran(p.id)));
     profil.daftar = profil.daftar.filter(x => x.id !== p.id);
     simpanProfil();
     layarProfil();
@@ -869,7 +984,7 @@ function layarProfil() {
 function kenalan() {
   tema(1);
   let tahap = null, damping = null;
-  const lanjut = tombol('Mulai', () => { data.awal = tahap; data.didampingi = damping; data.kenal = true; simpan(); beranda(); }, 'utama', 'play');
+  const lanjut = tombol('Mulai', () => { data.awal = tahap; data.didampingi = damping; data.kenal = true; simpan(); log('kenalan', { awal: tahap, didampingi: damping }); beranda(); }, 'utama', 'play');
   lanjut.disabled = true;
   const grup = (opsi, pilih) => {
     const tb = opsi.map(([nilai, label, keterangan]) => el('button', {
@@ -892,7 +1007,9 @@ function kenalan() {
       el('ul', { class: 'daftar' },
         el('li', {}, 'Bantuan sengaja terkunci sampai anak mencoba. Biarkan anak berpikir dulu.'),
         el('li', {}, 'Sesi pendek, 10 sampai 15 menit. Anak boleh berhenti kapan saja.'),
-        el('li', {}, 'Semua catatan tersimpan di perangkat ini saja. Tidak ada akun dan tidak ada data yang dikirim.'))),
+        el('li', {}, riset.setuju
+          ? 'Tidak ada akun. Catatan tersimpan di perangkat ini, dan salinannya dikirim tanpa nama untuk penelitian sesuai persetujuan Anda.'
+          : 'Semua catatan tersimpan di perangkat ini saja. Tidak ada akun dan tidak ada catatan yang dikirim.'))),
     el('h2', {}, 'Pilih tahap'),
     grup(Object.entries(TAHAP).map(([n, nama]) => [Number(n), n + '. ' + nama, USIA[n] + ' tahun']), v => { tahap = v; }),
     el('h2', {}, 'Apakah ada orang dewasa yang mendampingi?'),
@@ -902,8 +1019,49 @@ function kenalan() {
   );
 }
 
-// Pengguna baru melihat pengantar; catatan lama (sebelum ada pengantar) langsung ke beranda.
+// ---------- Persetujuan ikut penelitian ----------
+// Tampil sekali per profil di versi berserver, sebelum apa pun dicatat. Menolak tidak mengurangi fitur.
+function persetujuan() {
+  tema(4);
+  const usia = el('input', { type: 'text', maxlength: '2', inputmode: 'numeric', autocomplete: 'off', 'aria-label': 'Usia anak dalam tahun (boleh kosong)', placeholder: 'Usia anak, tahun (boleh kosong)' });
+  const putus = setuju => {
+    riset = { pid: riset.pid || hex(16), setuju, t: Date.now(), versi: VERSI_SETUJU };
+    tulis(K('riset'), riset);
+    const u = Number(usia.value);
+    log('setuju', { versi: VERSI_SETUJU, usia: u >= 3 && u <= 99 ? u : undefined });
+    mulaiApp();
+  };
+  layar(
+    el('section', { class: 'kartu kolom' },
+      el('h1', {}, 'Ikut penelitian?'),
+      el('p', {}, 'Bagian ini untuk orang tua, wali, atau pengguna dewasa. App ini dipakai dalam penelitian tentang cara anak belajar matematika dan menilai pemahamannya sendiri. App bisa dipakai dengan atau tanpa ikut penelitian; isinya sama persis.'),
+      el('h2', {}, 'Jika Anda setuju, yang dikirim ke server penelitian'),
+      el('ul', { class: 'daftar' },
+        el('li', {}, 'Soal yang dikerjakan, jawaban, perkiraan sebelum mengerjakan, petunjuk yang diminta, dan waktu tiap langkah.'),
+        el('li', {}, 'Tulisan yang diketik di app: rencana, penjelasan, bukti, catatan jurnal, serta jawaban dari AI.'),
+        el('li', {}, 'Jenis perangkat dan peramban, serta usia anak jika Anda mengisinya di bawah.')),
+      el('h2', {}, 'Yang tidak dikirim'),
+      el('p', {}, 'Nama, nama profil, email, dan lokasi. Peserta hanya dikenali lewat kode acak. Mohon jangan menulis nama atau data pribadi di kolom jawaban.'),
+      el('p', {}, 'Ikut serta bersifat sukarela. Anda bisa berhenti kapan saja lewat layar Orang tua / pelatih, tab Data; data yang sudah terkirim akan dihapus.'),
+      el('p', {}, 'Untuk anak di bawah 18 tahun, persetujuan ini diberikan oleh orang tua atau wali.'),
+      KONTAK_RISET && el('p', { class: 'ortu' }, 'Pertanyaan tentang penelitian: ' + KONTAK_RISET),
+      usia,
+      el('div', { class: 'baris' },
+        tombol('Setuju, ikut penelitian', () => putus(true), 'utama', 'centang'),
+        tombol('Tidak, pakai tanpa ikut', () => putus(false), 'kecil'))),
+  );
+}
+
+// Pengguna baru melihat persetujuan lalu pengantar; catatan lama (sebelum ada pengantar) langsung ke beranda.
 function mulaiApp() {
+  if (ADA_AI && riset.setuju === undefined) return persetujuan();
+  if (ADA_AI && riset.hapusTunda && !riset.setuju) hapusRiset();
+  log('buka', {
+    app: VERSI_APP, ua: navigator.userAgent, bahasa: navigator.language, zona: new Date().getTimezoneOffset(),
+    jendela: [innerWidth, innerHeight], terpasang: matchMedia('(display-mode: standalone)').matches,
+    awal: data.awal, didampingi: data.didampingi, riwayat: data.riwayat.length, sesi: data.sesi.length,
+  });
+  kirimLog();
   if (data.kenal || data.riwayat.length) beranda(); else kenalan();
 }
 
