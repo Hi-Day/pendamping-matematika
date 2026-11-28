@@ -150,20 +150,21 @@ try {
   const asal = 'http://127.0.0.1:18787', pid = 'ab'.repeat(16);
   const pos = (jalur, isi) => fetch(asal + jalur, { method: 'POST', body: JSON.stringify(isi) }).then(r => r.status);
   assert.equal(await pos('/api/log', { pid, ev: [{ jenis: 'tebak', seq: 0, pid: 'palsu' }, { jenis: 'jawab', seq: 1 }] }), 200);
-  const baris = fs.readFileSync(tmp + '/' + pid + '.jsonl', 'utf8').trim().split('\n').map(b => JSON.parse(b));
+  const unduh = () => fetch(asal + '/api/riset/unduh?kunci=kunci-uji-0123456789').then(r => r.text());
+  const baris = (await unduh()).trim().split('\n').map(b => JSON.parse(b));
   assert.deepEqual(baris.map(b => [b.jenis, b.pid, Number.isFinite(b.ts)]), [['tebak', pid, true], ['jawab', pid, true]]);
   for (const buruk of [{ pid: '../../x', ev: [{}] }, { pid, ev: [] }, { pid, ev: ['teks'] }, { pid, ev: 'x' }, { ev: [{}] }, null]) {
     assert.equal(await pos('/api/log', buruk), 400, 'seharusnya ditolak: ' + JSON.stringify(buruk));
   }
   assert.equal((await fetch(asal + '/api/riset/unduh?kunci=salah')).status, 404);
-  const unduh = await fetch(asal + '/api/riset/unduh?kunci=kunci-uji-0123456789');
-  assert.equal((await unduh.text()).trim().split('\n').length, 2);
+  assert.equal(await pos('/api/log', { pid: 'cd'.repeat(16), ev: [{ jenis: 'buka' }] }), 200);
   assert.equal(await pos('/api/tarik', { pid: '../' + pid }), 400);
   assert.equal(await pos('/api/tarik', { pid }), 200);
-  assert.deepEqual(fs.readdirSync(tmp), []);
+  assert.deepEqual((await unduh()).trim().split('\n').map(b => JSON.parse(b).jenis), ['buka']); // hanya peserta yang menarik diri yang terhapus
 } finally {
   srv.kill();
-  fs.rmSync(tmp, { recursive: true, force: true });
+  await new Promise(ok => srv.once('exit', ok));
+  fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 }
 
 console.log('Semua pemeriksaan lolos.');

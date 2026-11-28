@@ -11,10 +11,10 @@ npm start
 
 Buka `http://localhost:8787` di komputer, atau `http://<alamat-IP-komputer>:8787` di tablet yang memakai wifi yang sama.
 
-Fitur AI butuh kunci API Claude di komputer server:
+Fitur AI butuh kunci API OpenRouter di komputer server. Model bawaannya `deepseek/deepseek-v4.1-flash-1017`; ganti lewat `MODEL_AI`.
 
 ```
-$env:ANTHROPIC_API_KEY = "..."   # PowerShell, lalu npm start
+$env:OPENROUTER_API_KEY = "..."   # PowerShell, lalu npm start
 ```
 
 Tanpa kunci, latihan tetap berjalan penuh; hanya tombol AI yang menampilkan pesan belum siap.
@@ -24,8 +24,8 @@ Tanpa kunci, latihan tetap berjalan penuh; hanya tombol AI yang menampilkan pesa
 Versi berserver (`npm start`) mencatat data penelitian. Versi statis (GitHub Pages) **tidak** mencatat apa pun, karena tidak punya server: untuk riset, bagikan alamat server, bukan alamat GitHub Pages.
 
 - **Persetujuan.** Setiap profil melihat layar "Ikut penelitian?" sebelum apa pun dicatat. Yang menolak tetap bisa memakai semua fitur. Isi `KONTAK_RISET` di `app.js` dengan nama dan kontak peneliti, dan sesuaikan kalimat persetujuan dengan izin etik Anda. Jika kalimatnya berubah, naikkan `VERSI_SETUJU`.
-- **Penyimpanan.** Satu berkas per peserta di `data-riset/<kode>.jsonl` (ganti lokasinya dengan `DIR_RISET`), satu peristiwa per baris. Peserta dikenali lewat kode acak per profil; nama, nama profil, dan alamat IP tidak disimpan. Folder ini tidak ikut ke git.
-- **Penarikan diri.** Tombol di tab Data menghapus berkas peserta dari server.
+- **Penyimpanan.** Basis data libSQL, satu baris per peristiwa. Di komputer sendiri berupa berkas `data-riset/riset.db` (ganti foldernya dengan `DIR_RISET`); di hosting berupa basis data Turso lewat `TURSO_DATABASE_URL` dan `TURSO_AUTH_TOKEN`. Peserta dikenali lewat kode acak per profil; nama, nama profil, dan alamat IP tidak disimpan. Folder `data-riset/` tidak ikut ke git.
+- **Penarikan diri.** Tombol di tab Data menghapus semua baris peserta dari server.
 - **Unduhan.** Atur `KUNCI_RISET` (rahasia panjang), lalu buka `/api/riset/unduh?kunci=...` untuk mengunduh semua log sebagai satu JSONL. Tanpa `KUNCI_RISET`, alamat itu mati.
 
 Setiap baris memuat `pid` (peserta), `sid` (satu pemuatan halaman), `seq` (urutan dalam `sid`), `t` (jam perangkat, ms), `ts` (jam server), dan `jenis`. Baris bisa terkirim dua kali bila jaringan putus: buang duplikat berdasarkan `pid`, `sid`, `seq`.
@@ -47,9 +47,19 @@ Peristiwa per soal membawa `ms`: waktu sejak soal tampil. Cocokkan dengan `terli
 
 ### Membuka untuk umum
 
-- Pasang di hosting dengan HTTPS dan **cakram tetap**; di hosting yang cakramnya terhapus tiap *deploy*, arahkan `DIR_RISET` ke volume tetap atau data akan hilang.
-- Pemakaian AI dibatasi per jam: `BATAS_AI_IP` (bawaan 120 per alamat IP) dan `BATAS_AI_JAM` (bawaan 600 total). Batas total inilah yang membatasi tagihan API. Di balik proxy hosting, atur `PERCAYA_PROXY=1` supaya alamat IP pengguna terbaca.
-- Tiap peserta dibatasi 20 MB log, dan server menolak peserta baru setelah 20.000 berkas.
+App terpasang di Vercel: https://pendamping-matematika.vercel.app. `vercel.json` menyusun berkas statis ke `public/` (`node build.js vercel`) dan mengarahkan semua `/api/*` ke `api/index.js`, yang memakai `server.js`. Untuk memperbarui: `npx vercel deploy --prod`.
+
+Variabel lingkungan di Vercel (`npx vercel env add NAMA production`, lalu deploy ulang):
+
+| Nama | Guna |
+| --- | --- |
+| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | Basis data riset. Tanpa ini log dan fitur AI ditolak (503); app menahan log di perangkat dan mengirimnya setelah server siap |
+| `OPENROUTER_API_KEY` | Fitur AI (model: `MODEL_AI`, bawaan `deepseek/deepseek-v4.1-flash-1017`) |
+| `KUNCI_RISET` | Mengaktifkan unduhan data riset |
+
+- Vercel tidak punya cakram tetap, jadi di sana data riset hanya bisa disimpan di Turso. Di hosting lain dengan cakram tetap, berkas lokal cukup.
+- Pemakaian AI dibatasi per jam: `BATAS_AI_IP` (bawaan 120 per alamat IP, hanya peredam) dan `BATAS_AI_JAM` (bawaan 600 total, dihitung di basis data). Batas total inilah yang membatasi tagihan API. Di balik proxy selain Vercel, atur `PERCAYA_PROXY=1` supaya alamat IP pengguna terbaca.
+- Tiap peserta dibatasi 20 MB log, dan server menolak peserta baru setelah 20.000 peserta.
 
 ## Versi statis (GitHub Pages)
 
@@ -99,7 +109,7 @@ Requirement tampilan ada di `../docs/04-requirement-ui-ux.md`. Ringkasnya: tiga 
 | `soal.js` | Peta 23 keterampilan, petunjuk lima tingkat, dan 510 soal (228, 208, 50, 24 per tahap): 282 ditulis tangan dan 228 dibangkitkan mesin dari bibit tetap dengan kunci terhitung |
 | `model.js` | Model siswa dan aturan: pemilihan soal, prasyarat, pemeriksaan jawaban ketik, pemilihan soal simulasi |
 | `app.js`, `index.html` | Tampilan latihan, simulasi lomba, dan layar orang tua / pelatih |
-| `server.js` | Penyaji berkas dan perantara ke Claude (ringkasan, usulan soal, pertanyaan pancingan, pembanding bukti) |
+| `server.js` | Penyaji berkas dan perantara ke model AI lewat OpenRouter (ringkasan, usulan soal, pertanyaan pancingan, pembanding bukti) |
 | `test.js` | Pemeriksaan bank soal dan aturan: `npm test` |
 
 ## Hal yang perlu diketahui

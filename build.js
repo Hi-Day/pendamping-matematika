@@ -6,7 +6,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
-const OUT = path.join(DIR, 'dist');
+// `node build.js vercel` menyusun public/ untuk Vercel: berkas yang sama, tetapi fitur AI dan log riset tetap hidup
+// karena di sana ada server (api/index.js), dan tanpa service worker.
+const VERCEL = process.argv[2] === 'vercel';
+const OUT = path.join(DIR, VERCEL ? 'public' : 'dist');
 const KATEX = path.join(DIR, 'node_modules', 'katex', 'dist');
 
 fs.rmSync(OUT, { recursive: true, force: true });
@@ -21,7 +24,7 @@ for (const f of ['app.js', 'model.js', 'soal.js', 'manifest.webmanifest', 'ikon.
 const TANDA = '<html lang="id" data-tema="bermain">';
 const html = fs.readFileSync(path.join(DIR, 'index.html'), 'utf8');
 if (!html.includes(TANDA)) throw new Error('Penanda <html> di index.html berubah; sesuaikan build.js.');
-fs.writeFileSync(path.join(OUT, 'index.html'), html.replace(TANDA, '<html lang="id" data-tema="bermain" data-statis>'));
+fs.writeFileSync(path.join(OUT, 'index.html'), VERCEL ? html : html.replace(TANDA, '<html lang="id" data-tema="bermain" data-statis>'));
 
 for (const f of ['katex.min.css', 'katex.min.js', path.join('contrib', 'auto-render.min.js')]) {
   fs.copyFileSync(path.join(KATEX, f), path.join(OUT, 'katex', f));
@@ -30,6 +33,7 @@ for (const f of ['katex.min.css', 'katex.min.js', path.join('contrib', 'auto-ren
 for (const f of fs.readdirSync(path.join(KATEX, 'fonts')).filter(f => f.endsWith('.woff2'))) {
   fs.copyFileSync(path.join(KATEX, 'fonts', f), path.join(OUT, 'katex', 'fonts', f));
 }
+if (VERCEL) { console.log('public/ siap untuk Vercel.'); process.exit(0); }
 fs.writeFileSync(path.join(OUT, '.nojekyll'), ''); // GitHub Pages: sajikan berkas apa adanya
 
 // Service worker: daftar semua berkas untuk dipakai tanpa internet, dan versi baru di setiap build.
